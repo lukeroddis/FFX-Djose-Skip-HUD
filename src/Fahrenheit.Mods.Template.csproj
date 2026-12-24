@@ -15,17 +15,22 @@ Make sure you read:
 -->
 <Project Sdk="Fahrenheit.Sdk/1.0.0">
     <PropertyGroup>
-        <AssemblyName>fhtemplate</AssemblyName>
-        <AssemblyTitle>Template Mod</AssemblyTitle>
-        <Product>Template Mod</Product>
-        <Description>This is a description of your mod.</Description>
-        <Version>1.0.0</Version>
-        <Authors>You!</Authors>
+        <AssemblyName>djosehud</AssemblyName>
+        <AssemblyTitle>Djose Skip HUD (test)</AssemblyTitle>
+        <Product>Djose Skip HUD (test)</Product>
+        <Description>Practice HUD for the FFX Djose Skip. Test build: positions, frame counter, hook timing.</Description>
+        <Version>0.1.0</Version>
+        <Authors>Luke</Authors>
         <RepositoryType>git</RepositoryType>
-        <RepositoryUrl>https://github.com/fahrenheit-crew/fh-mods-template</RepositoryUrl>
-        <FhManifestHomePage>https://github.com/fahrenheit-crew/fh-mods-template</FhManifestHomePage>
-        <FhManifestFlags>SEPARATE_SAVES</FhManifestFlags>
+        <RepositoryUrl>https://github.com/lukeroddis/ffx-djose-skip</RepositoryUrl>
+        <FhManifestHomePage>https://github.com/lukeroddis/ffx-djose-skip</FhManifestHomePage>
+        <!-- NONE, not SEPARATE_SAVES: the HUD only reads the game, so it uses the normal save files. -->
+        <FhManifestFlags>NONE</FhManifestFlags>
     </PropertyGroup>
+    <ItemGroup>
+        <!-- F7 menu names and descriptions (English for every game language for now). -->
+        <None Include="lang/**/*.json" CopyToPublishDirectory="PreserveNewest" />
+    </ItemGroup>
 </Project>
 
 <!--

@@ -15,5 +15,17 @@ global using System.IO;
  */
 
 global using Fahrenheit;
-//global using Fahrenheit.FFX;
+global using Fahrenheit.FFX;
 //global using Fahrenheit.FFX2;
+
+// Used by the Djose HUD.
+global using System;                     // Math, Action
+global using System.Collections.Generic; // List, Dictionary
+global using System.Numerics;    // Vector2, Vector3
+global using System.Text;        // StringBuilder
+global using System.Threading;   // Lock
+global using Fahrenheit.Events;  // UpdateLoopEventArgs
+global using Fahrenheit.Gui;     // FhGui
+global using Hexa.NET.ImGui;     // ImGui
+global using System.Globalization; // CultureInfo
+global using System.Linq;          // Select, Min, Max

@@ -1,0 +1,15 @@
+<!-- Runs src/early.cs in a small window, outside the game, with stand-ins for OBS (copies the picture first) and Fahrenheit. -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net11.0-windows</TargetFramework>
+    <RuntimeIdentifier>win-x86</RuntimeIdentifier>
+    <SelfContained>false</SelfContained>
+    <Nullable>enable</Nullable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../src/*.cs" />
+    <PackageReference Include="Fahrenheit" Version="1.0.0" />
+  </ItemGroup>
+</Project>

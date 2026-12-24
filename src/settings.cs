@@ -1,0 +1,33 @@
+// SPDX-License-Identifier: MIT
+
+namespace DjoseHud;
+
+/* Settings in Fahrenheit's F7 menu (saved when the menu closes).  Names and descriptions are in
+ * lang/DjoseHud.DjoseHudModule/*.json.  The title line "DJOSE SKIP PRACTICE HUD" is always drawn while the mod is
+ * loaded, whatever is switched off, so a recording always shows the mod was on. */
+public sealed class DjoseHudSettings : FhSettingProvider<DjoseHudModule> {
+    // the frame bars (bottom left)
+    public readonly FhSettingToggle show_bars    = new("show_bars",    true);
+    public readonly FhSettingToggle show_target  = new("show_target",  true);   // the dashed "needs Hold N" line
+    public readonly FhSettingToggle show_verdict = new("show_verdict", true);   // Hold verdict and result under the bars
+    // the road strip (right side)
+    public readonly FhSettingToggle show_strip  = new("show_strip",  true);
+    public readonly FhSettingToggle show_trails = new("show_trails", true);   // the racers' last 40 frames
+    public readonly FhSettingToggle show_closeups = new("show_closeups", true);   // the three zoomed-in boxes
+    // marks on the ground in the game picture (test)
+    public readonly FhSettingToggle show_ground = new("show_ground", true);
+    public readonly FhSettingToggle show_angle  = new("show_angle",  true);   // the angle off his heading, the Spin, where to stand
+    // the session chart (centre left)
+    public readonly FhSettingToggle show_stats = new("show_stats", true);
+    // the log (bottom right)
+    public readonly FhSettingToggle show_log  = new("show_log", true);
+    public readonly FhSettingNumber log_lines = new("log_lines", 6, min: 2, max: 20, step: 1, integers_only: true);
+    public readonly FhSettingNumber log_width = new("log_width", 30, min: 15, max: 60, step: 5, integers_only: true);   // % of the screen
+    // both
+    public readonly FhSettingNumber font_size  = new("font_size", 18, min: 12, max: 32, step: 1, integers_only: true);
+    public readonly FhSettingToggle show_debug = new("show_debug", false);
+
+    protected override IEnumerable<FhSetting> get() {
+        return [show_bars, show_target, show_verdict, show_strip, show_trails, show_closeups, show_ground, show_angle, show_stats, show_log, log_lines, log_width, font_size, show_debug];
+    }
+}
