@@ -54,7 +54,7 @@ The game looks at the button once per frame, so the fastest press it can see is 
 - **skip**: it came a frame late. Every turbo slower than 66.7 ms skips beats at an increasing rate, (e.g. about 5% at 68.4 ms, 11% at 70.4 ms, 22% at 74 ms).
 - **miss**: the game never saw a press, so the gap was 4 frames. This happens when the turbo is as fast as the game can see or faster, or uneven.
 
-![The Turbo Widget updating as Tidus talks to the Crusader](docs/images/turbo-widget.gif)
+![The Turbo Widget at 68.4 ms per press](docs/images/turbo-widget.png)
 
 ### 3. Session Chart
 
@@ -62,25 +62,19 @@ A pie chart to show your success rate with the skip relative to failures; Chocob
 
 ![The Session Chart after 24 attempts](docs/images/session-chart.png)
 
-### 4. Djose Highroad Map
+### 4. Djose Highroad Map and Zoom-In View
 
-A top-down view of the road and the live position of Tidus and the key NPCs on it.
+A top-down view of the road and the live position of Tidus and the key NPCs on it. Next to it, a close-up view opens at several key moments on the road, namely the Crusader Setup, Waypoint 3 (W3) and the Priest Setup.
 
-<img src="docs/images/map.png" alt="The Djose Highroad Map" height="450">
+![The Djose Highroad Map with the Zoom-In View at W3, then following Tidus from the Priest](docs/images/zoom-in.gif)
 
-### 5. Zoom-In View
-
-A close-up view of several key moments on the road, namely the Crusader Setup, Waypoint 3 (W3) and the Priest Setup.
-
-![The Zoom-In View at W3, then following Tidus from the Priest](docs/images/zoom-in.gif)
-
-### 6. Road Markers
+### 5. Road Markers
 
 A cyan dot at Tidus' centre in the road, as well as a green outline next to the Priest to aid in positioning for both the Crusader and Priest Setup.
 
 ![The green outline and talk range by the Priest, and the dot under Tidus](docs/images/road-markers.png)
 
-### 7. Log Widget and Outputted Logs
+### 6. Log Widget and Outputted Logs
 
 A verbose log outputting details of events with their session frame number. This is also outputted to `logs/[session]/DjoseHud.DjoseHudModule.log` for debugging or post-session analysis.
 
@@ -92,9 +86,11 @@ For logging of the number of frames for Talks, counts such as `26x27 27x3` mean 
 To compare turbo settings, close the game, change the setting and start the game again: each session gets its own line. The last column is free for your own notes, for example which setting it was. Close the
 spreadsheet while you play, or the mod cannot save to it.
 
-### 8. Customise Widgets
+### 7. Customise Widgets
 
 Press **F7** in-game to hide/show each widget, as well as change the text size.
+
+![The settings page in the F7 menu](docs/images/settings.jpg)
 
 ## 📝 Contributing
 
