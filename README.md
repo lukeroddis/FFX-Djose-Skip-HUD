@@ -6,12 +6,9 @@
   <a href="#installing"><img src="https://img.shields.io/badge/platform-Windows-blue" alt="Platform: Windows"></a>
   <a href="https://obsproject.com"><img src="https://img.shields.io/badge/OBS_Studio-Compatible-purple" alt="OBS Studio: compatible"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/licence-MIT-blue" alt="Licence: MIT"></a>
-</p>
-
-<!-- These two only work once the repository is public: move them into the block above then.
-  <a href="https://github.com/lukeroddis/FFX-Djose-Skip-HUD/releases"><img src="https://img.shields.io/github/v/release/lukeroddis/FFX-Djose-Skip-HUD" alt="Latest release"></a>
+  <a href="https://github.com/lukeroddis/FFX-Djose-Skip-HUD/releases"><img src="https://img.shields.io/github/v/release/lukeroddis/FFX-Djose-Skip-HUD?include_prereleases" alt="Latest release"></a>
   <a href="https://github.com/lukeroddis/FFX-Djose-Skip-HUD/issues"><img src="https://img.shields.io/github/issues/lukeroddis/FFX-Djose-Skip-HUD" alt="Open issues"></a>
--->
+</p>
 
 A practice and learning tool for the Djose Skip in **Final Fantasy X HD Remaster** (PC). Live information is overlaid onto the game, to aid the runner in their understanding of the skip.
 
@@ -30,8 +27,8 @@ It is a mod for the [Fahrenheit](https://github.com/fahrenheit-crew/fahrenheit) 
 
 1. Install [Fahrenheit](https://github.com/fahrenheit-crew/fahrenheit/blob/main/docs/guides/guide-install.md), following their instructions for setting up.
 2. *Optional:* To launch from Steam (e.g. to use their Turbo), `Games -> Add a Non-Steam Game to My Library -> Browse` for the `fhstart` executable.
-3. Download the latest `djosehud.zip` from the [Releases](https://github.com/lukeroddis/FFX-Djose-Skip-HUD/releases) page.
-4. Launch Fahrenheit `fhstart` (from Steam if applicable), use the `Mods > Install Mod` command to install `djosehud.zip`
+3. Download the latest zip (e.g. `djosehud_v0.3.7.zip`) from the [Releases](https://github.com/lukeroddis/FFX-Djose-Skip-HUD/releases) page.
+4. Launch Fahrenheit `fhstart` (from Steam if applicable), use the `Mods > Install Mod` command to install the zip you downloaded
 5. *Optional:* Install the [Extra Fixes and Patches](https://github.com/fahrenheit-crew/fh-mods-efp/releases/) mod in the same way. This enables a Soft Reset feature to allow for logging multiple attempts in one session.
 6. Check the Enabled box for Djose Skip Practice HUD, and launch Final Fantasy X.
 
