@@ -1,13 +1,19 @@
 # Djose Skip practice HUD
 
-An on-screen practice HUD for the Djose Skip in **Final Fantasy X HD Remaster** (PC). It shows, live and in the game
+A **practice and learning tool** for the Djose Skip in **Final Fantasy X HD Remaster** (PC). It shows, live and in the game
 picture, what each attempt did and why it worked or failed.
 
 It is a mod for the [Fahrenheit](https://github.com/fahrenheit-crew/fahrenheit) framework, built and tested on version 1.1.0.
 
 > [!IMPORTANT]
-> **For practice only. Do not use it in runs.** The leaderboard rules allow only the FFX Speedrun Mod; anything else is
-> decided case by case by the moderators.
+> **For practice and learning only. Do not use this mod in a live run.**
+>
+> - It gives live information that a runner is not allowed to have in a run.
+> - The HUD's title shows in recordings on purpose, so a run played with the mod can be recognised.
+> - Hiding, covering or removing the HUD or its title does not make it allowed.
+> - Before you start a run, start the game without this mod.
+>
+> By installing it you accept that using it in a run breaks the leaderboard rules. What happens then is up to the moderators.
 
 Status: in development, not released.
 
@@ -32,7 +38,15 @@ third-party overlays" is ticked. This HUD is drawn earlier, so that it shows in 
 If that ever stops working, the HUD turns itself off and shows a notice instead, and attempt details are kept out of the
 log until it is back.
 
-This makes the HUD hard to hide by accident. It is not proof against someone editing the mod.
+The HUD is part of the game's own picture by the time OBS copies it, so it does not depend on that OBS setting, and the F7
+menu has no switch for the title. It is not proof against someone covering part of the video or editing the mod. Doing either
+to hide the mod in a run is deliberate, and is not allowed.
+
+## Changing the mod
+
+Fixes, translations and versions for other skips are welcome. The licence lets you change the code, but it does not make the
+mod, or any version of it, allowed in runs. Please keep the title always on and in the recorded picture. Notes for AI coding
+assistants are in [AGENTS.md](AGENTS.md).
 
 ## Installing
 

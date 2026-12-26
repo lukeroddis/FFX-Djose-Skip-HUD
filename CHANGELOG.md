@@ -3,6 +3,11 @@
 The version shows in the HUD's title (so in recordings too), at the top of every log, in the sessions file and in
 Fahrenheit's mod list. The middle number goes up for new features, the last one for fixes. 1.0.0 will be the first release.
 
+## 0.3.2 (2026-12-26)
+
+- Clearer notices that this is a practice and learning tool, not allowed in live runs: README, code files, and AGENTS.md
+  for AI assistants. The mod itself works as before
+
 ## 0.3.1 (2026-12-26)
 
 - While the HUD cannot be drawn, attempt details are not written to the log or the sessions file either. They are
