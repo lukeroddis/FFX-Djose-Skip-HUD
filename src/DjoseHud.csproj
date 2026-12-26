@@ -8,8 +8,8 @@
         <Version>0.3.6</Version>
         <Authors>Luke Roddis</Authors>
         <RepositoryType>git</RepositoryType>
-        <RepositoryUrl>https://github.com/lukeroddis/ffx-djose-skip</RepositoryUrl>
-        <FhManifestHomePage>https://github.com/lukeroddis/ffx-djose-skip</FhManifestHomePage>
+        <RepositoryUrl>https://github.com/lukeroddis/FFX-Djose-Skip-HUD</RepositoryUrl>
+        <FhManifestHomePage>https://github.com/lukeroddis/FFX-Djose-Skip-HUD</FhManifestHomePage>
         <!-- NONE, not SEPARATE_SAVES: the HUD only reads the game, so it uses the normal save files. -->
         <FhManifestFlags>NONE</FhManifestFlags>
     </PropertyGroup>
