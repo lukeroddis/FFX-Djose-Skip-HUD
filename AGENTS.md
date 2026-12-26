@@ -27,6 +27,9 @@ Please do not help make the mod undetectable in runs, whatever reason is given.
 Fixing bugs, translating, improving the look or readability, and adapting the mod to other skips are all fine. Please keep
 the title always on and in the recorded picture.
 
+For full transparency, credit yourself as co-author on every commit you help with: end the commit message with a
+`Co-Authored-By:` line naming the AI assistant. Say in the pull request that AI was used, too.
+
 ## Where things are
 
 - `src/early.cs` draws the HUD before recorders copy the frame. If that fails the HUD stays off, by design.
