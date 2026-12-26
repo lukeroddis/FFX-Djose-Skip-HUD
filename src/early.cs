@@ -42,6 +42,11 @@ internal static unsafe class EarlyDraw {
     /// <summary>True if the HUD was drawn since the last call.</summary>
     public static bool TakeDrawn() { bool d = _drawn; _drawn = false; return d; }
 
+    /// <summary>True while the HUD is in the picture recorders copy (drawn within the last second).  By the clock, so it
+    /// also turns false if Fahrenheit's own drawing stops.</summary>
+    public static bool Shown => Environment.TickCount64 - Volatile.Read(ref _drawn_at) < 1000;
+    private static long _drawn_at = long.MinValue / 2;
+
     /// <summary>Sets up the early drawing, once.  Call from render_imgui (the render thread, graphics ready).</summary>
     public static void Install(Action<ImDrawListPtr, Vector2> draw, Action<string> log) {
         if (_tried) return;
@@ -149,6 +154,7 @@ internal static unsafe class EarlyDraw {
                 _ctx->OMSetRenderTargets(1, &target, null);
                 ImGuiImplD3D11.RenderDrawData(ImGui.GetDrawData());
                 _drawn = true;
+                Volatile.Write(ref _drawn_at, Environment.TickCount64);
             }
             finally {
                 _ctx->OMSetRenderTargets(N, old_rt, old_ds);

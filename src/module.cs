@@ -53,9 +53,11 @@ public sealed unsafe partial class DjoseHudModule : FhModule {
     private Vector2 _last_tid, _last_crus;
     private int     _last_battle = -1;
     private string  _settings_logged = "";
+    private readonly LogGate _gate;   // the log file, only while the HUD shows
 
     public DjoseHudModule() {
         _det      = new Detector(on_event);
+        _gate     = new LogGate(l => _logger.Info(l));
         _settings = new DjoseHudSettings();   // must be made in the constructor (Fahrenheit rule)
         _det.Result   = kd => { lock (_lock) _kinds[kd]++; _sess_result = true; };
         _talks.Closed = _det.TextClosed;
@@ -72,7 +74,7 @@ public sealed unsafe partial class DjoseHudModule : FhModule {
     private void on_event(long step, string text, EvKind kind) {
         // logged by the game's frame counter, as live_logger.py numbers frames (step = counter + extra steps)
         long f = step - _extra_steps;
-        _logger.Info(text.StartsWith("---") ? text : $"f{f}  attempt {_det.Number}  {text}");
+        _gate.Add(text.StartsWith("---") ? text : $"f{f}  attempt {_det.Number}  {text}", EarlyDraw.Shown);
         lock (_lock) {
             _log.Add((f, text, kind));
             if (_log.Count > LOG_KEEP) _log.RemoveAt(0);
@@ -127,6 +129,7 @@ public sealed unsafe partial class DjoseHudModule : FhModule {
 
     private void on_post_update(UpdateLoopEventArgs args) {
         uint counter = FhUtil.get_at<uint>(Djose.FRAME_COUNTER);
+        _gate.Update(EarlyDraw.Shown);
         session_save(force: false);   // also in cutscenes and battles
 
         int battle = FhUtil.get_at<byte>(Djose.BATTLE_STATE);

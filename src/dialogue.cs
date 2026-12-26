@@ -70,6 +70,7 @@ public sealed unsafe partial class DjoseHudModule {
     /// </summary>
     private void session_save(bool force) {
         if (_sessions is not SessionFile file) return;
+        if (!force && !EarlyDraw.Shown) return;   // as the log: nothing new on disk while the HUD is not in the picture
         DateTime now = DateTime.Now;
         if (!force && !_sess_result && ((now - _sess_saved).TotalSeconds < SAVE_EVERY || !_sess_write.IsCompleted)) return;
         _sess_result = false;

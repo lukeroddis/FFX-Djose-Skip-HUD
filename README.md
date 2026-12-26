@@ -29,7 +29,8 @@ Press **F7** in the game to turn each part on or off and to change the text size
 
 Mods normally draw after OBS's Game Capture has copied the frame, so they are missing from recordings unless "Capture
 third-party overlays" is ticked. This HUD is drawn earlier, so that it shows in Game Capture with OBS's default settings.
-If that ever stops working, the HUD turns itself off and shows a notice instead.
+If that ever stops working, the HUD turns itself off and shows a notice instead, and attempt details are kept out of the
+log until it is back.
 
 This makes the HUD hard to hide by accident. It is not proof against someone editing the mod.
 

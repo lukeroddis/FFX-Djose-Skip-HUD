@@ -12,5 +12,6 @@
     <Compile Include="../../src/events.cs" />
     <Compile Include="../../src/turbo.cs" />
     <Compile Include="../../src/sessions.cs" />
+    <Compile Include="../../src/loggate.cs" />
   </ItemGroup>
 </Project>

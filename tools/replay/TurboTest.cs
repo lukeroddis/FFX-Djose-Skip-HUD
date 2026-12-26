@@ -69,6 +69,14 @@ static class TurboTest {
             Check($"1 press in 20 lost: {fr * TurboMeter.FRAME_MS / n:F2} ms, missed {100.0 * miss / gaps:F1}%", Math.Abs(100.0 * miss / gaps - 5.2) < 1.5 && Math.Abs(fr * TurboMeter.FRAME_MS / n - 70) < 1);
         }
 
+        {   // the log goes quiet while the HUD is not drawn, and catches up after
+            List<string> o = []; var g = new LogGate(o.Add);
+            g.Add("a", true); g.Add("Hold 1", false); g.Add("Hold 2", false); g.Update(false);
+            Check("log quiet without the HUD", o.Count == 2 && o[0] == "a" && !o.Any(x => x.Contains("Hold")));
+            g.Update(true); g.Update(true); g.Add("b", true);
+            Check("held lines written once it is back", string.Join("|", o.Skip(3)) == "Hold 1|Hold 2|b");
+        }
+
         // the sessions file: one line per session, rewritten in place, other lines and typed notes left alone
         string csv = Path.Join(Path.GetTempPath(), $"djosehud_test_{Guid.NewGuid():N}.csv");
         try {

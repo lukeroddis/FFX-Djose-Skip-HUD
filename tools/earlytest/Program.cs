@@ -101,6 +101,7 @@ unsafe class Program {
         delegate* unmanaged[Stdcall]<IDXGISwapChain*, uint, uint, int> pp = &patched_present; *slot = pp;
         EarlyDraw.Attach(sc, dev, ctx, sample_hud(), Console.WriteLine);
 
+        if (EarlyDraw.Shown) { errors++; Console.WriteLine("shown before anything was drawn"); }
         int drawn = 0;
         for (frame = 0; frame < 40; frame++) {
             if (frame == 15) {
@@ -115,6 +116,9 @@ unsafe class Program {
             ctx->OMSetRenderTargets(0, null, null); rtv->Release();
             if (EarlyDraw.TakeDrawn()) drawn++;
         }
+        if (!EarlyDraw.Shown) { errors++; Console.WriteLine("not shown after drawing"); }
+        System.Threading.Thread.Sleep(1200);
+        if (EarlyDraw.Shown) { errors++; Console.WriteLine("still shown a second after the drawing stopped"); }
         Console.WriteLine($"early title drawn on {drawn} of 40 frames, {errors} errors");
         return errors == 0 && drawn == 40 ? 0 : 1;
     }
