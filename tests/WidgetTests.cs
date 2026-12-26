@@ -159,4 +159,31 @@ public class WidgetTests {
         Assert.Equal(snaps.TakeLast(7).Average(s => s.tid.X), end.Centre.X, 0.01f);
         Assert.Empty(At(541, null, 2));                                 // the next attempt starts clean
     }
+
+    // ---- where they go ----
+    [Fact]
+    public void Left_side_at_normal_size_is_in_the_middle() {
+        LeftSide l = LeftSide.From(1080, 60, 1f, 176, 128, 340);
+        Assert.Equal((1f, 398f, 582f), (l.K, l.ChartTop, l.TurboTop));
+    }
+
+    [Theory]
+    [InlineData(720)] [InlineData(1080)] [InlineData(1440)]
+    public void Left_side_never_overlaps(int height) {
+        for (float k = 0.6f; k < 1.8f; k += 0.05f)
+            foreach ((float chart, float turbo, float bars) in new[] { (196f, 128f, 350f), (176f, 0f, 350f), (0f, 128f, 350f), (196f, 128f, 0f), (0f, 0f, 350f), (196f, 128f, 500f) }) {
+                LeftSide l = LeftSide.From(height, 60, k, chart, turbo, bars);
+                float bars_top = height - 16 - bars * l.K, turbo_end = l.TurboTop + turbo * l.K, chart_end = l.ChartTop + chart * l.K;
+                Assert.InRange(l.K, 0.5f, k);
+                if (chart > 0) { Assert.True(l.ChartTop >= 59.9f); Assert.True(chart_end <= (turbo > 0 ? l.TurboTop : bars_top) + 0.1f); }
+                if (turbo > 0) { Assert.True(l.TurboTop >= 59.9f); Assert.True(turbo_end <= bars_top + 0.1f); }
+            }
+    }
+
+    [Fact]
+    public void Close_ups_make_room_for_each_other() {
+        Assert.Equal([400f], LeftSide.Stack([500], 200, 8, 0, 1000));
+        Assert.Equal([0f, 208f], LeftSide.Stack([0, 100], 200, 8, 0, 1000));      // both at the top
+        Assert.Equal([800f, 592f], LeftSide.Stack([990, 900], 200, 8, 0, 1000));  // both at the bottom, the order kept
+    }
 }

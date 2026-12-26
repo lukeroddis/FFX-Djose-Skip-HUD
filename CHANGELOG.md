@@ -3,6 +3,13 @@
 The version shows in the HUD's title (so in recordings too), at the top of every log, in the sessions file and in
 Fahrenheit's mod list. The middle number goes up for new features, the last one for fixes. 1.0.0 will be the first release.
 
+## 0.3.6 (2026-12-26)
+
+- The widgets no longer overlap at bigger text sizes or on smaller screens: the left side moves up as it grows, and stops
+  growing once it fills the screen's height
+- The log takes at most just under half the screen's height
+- No more faint lines inside the session chart's slices
+
 ## 0.3.5 (2026-12-26)
 
 - Fewer settings: the target line and verdict now always show with the Frame Widget, and the turbo numbers can no longer be

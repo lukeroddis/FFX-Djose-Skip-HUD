@@ -76,6 +76,40 @@ unsafe class Program {
             Console.WriteLine($"{(ok ? "ok  " : "FAIL")} {(w.setting == null ? "everything off: only the title" : w.name)}{(ok ? "" : $"  title {title}, widget {there}, elsewhere {elsewhere}")}");
         }
     }
+    /// <summary>Every text size on four screens, with full widgets: no box may overlap another or leave the screen.</summary>
+    static void check_layout(Action<ImDrawListPtr, Vector2> hud) {
+        ImGui.SetCurrentContext(fh);
+        int tried = 0, bad = 0;
+        foreach ((int w, int h) in new[] { (1280, 720), (1600, 1200), (1920, 1080), (2560, 1440) })
+        for (int size = 12; size <= 32; size++)
+        foreach ((int lines, int width) in new[] { (6, 30), (20, 60), (2, 15) })
+        for (int scene = 0; scene < SCENES; scene++) {
+            full(scene, size, lines, width);
+            ImGuiImplD3D11.NewFrame();
+            var io = ImGui.GetIO(); io.DisplaySize = new(w, h); io.DeltaTime = 0.016f;
+            ImGui.NewFrame();
+            var boxes = DjoseHudModule.Boxes = [];
+            hud(ImGui.GetForegroundDrawList(), new(w, h));
+            DjoseHudModule.Boxes = null;
+            ImGui.Render();
+            tried++;
+            string? why = boxes.Count < 6 ? $"only {boxes.Count} boxes" : null;
+            for (int i = 0; i < boxes.Count; i++) {
+                var a = boxes[i];
+                if (a.min.X < 0 || a.min.Y < 0 || a.max.X > w || a.max.Y > h || a.max.X - a.min.X < 40 || a.max.Y - a.min.Y < 15) why ??= $"box {i} {a} off the screen or tiny";
+                for (int j = 0; j < i; j++) {
+                    var b = boxes[j];
+                    if (a.min.X < b.max.X && b.min.X < a.max.X && a.min.Y < b.max.Y && b.min.Y < a.max.Y) why ??= $"box {i} {a} over box {j} {b}";
+                }
+            }
+            if (why != null && bad++ < 8) Console.WriteLine($"FAIL {w}x{h} size {size}, log {lines} at {width}%, scene {scene}: {why}");
+        }
+        errors += bad;
+        Console.WriteLine($"{(bad == 0 ? "ok  " : "FAIL")} nothing overlaps: {tried} layouts, {bad} bad");
+    }
+    const int SCENES = 3;
+    static Action<int, int, int, int> full = (_, _, _, _) => { };   // scene, text size, log lines, log width
+
     static byte[]? last; static bool keep_last;
     static byte[] grab(out int w, out int h) {
         ID3D11Texture2D* back, copy; sc->GetBuffer(0, __uuidof<ID3D11Texture2D>(), (void**)&back);
@@ -112,6 +146,17 @@ unsafe class Program {
             foreach (FieldInfo f in typeof(DjoseHudSettings).GetFields(ANY))
                 if (f.FieldType == typeof(FhSettingToggle)) f.SetValue(st, new FhSettingToggle(f.Name, names.Contains(f.Name)));
         };
+        full = (scene, size, lines, width) => {
+            foreach (FieldInfo f in typeof(DjoseHudSettings).GetFields(ANY))
+                f.SetValue(st, f.FieldType == typeof(FhSettingToggle) ? new FhSettingToggle(f.Name, f.Name != "show_ground" && (f.Name != "show_debug" || scene == 1))
+                    : new FhSettingNumber(f.Name, f.Name == "log_lines" ? lines : f.Name == "log_width" ? width : size, min: 1, max: 100, step: 1, integers_only: true));
+            string result = scene == 0 ? "SUCCESS" : "FAIL, Priest position: on the edge (0.3 u outside the strip, about 1 in 6 work); the pincer was timed right (ended 63 u from the Priest)";
+            Set("_bars", new BarsState(5000, 5200, 26, 26, 136, 188, 0, "X-1", result, scene == 0, false, false));
+            Set("_kinds", scene == 0 ? new[] { 1, 0, 0, 0, 0, 2, 0 } : new[] { 5, 3, 3, 2, 1, 1, 1 });
+            Closeup crus = new(Area.Crusader, new(-80, 0), 90f, 1f), w3 = new(Area.W3, Djose.W3, 70f, 1f), tid = new(Area.Tidus, new(430, 660), 56f, 1f);
+            Set("_closeups", scene == 0 ? new[] { crus } : scene == 1 ? new[] { w3, tid } : new[] { crus, w3, tid });
+            Set("_log", Enumerable.Range(0, 30).Select(i => ((long)i, "Talk on X-1: 44 left, 7.0 u away, 1-line text, Talk 26", EvKind.Talk)).ToList());
+        };
         // a second, busier moment for the later frames: a failed attempt, every close-up, the debug line, no turbo seen yet
         scene2 = () => {
             Set("_kinds", new[] { 0, 0, 1, 0, 0, 0, 0 });
@@ -134,14 +179,15 @@ unsafe class Program {
         if (hr < 0) { Console.WriteLine($"no device {hr:X}"); return 2; }
         sc = s; dev = d; ctx = x;
 
-        fh = ImGui.CreateContext(); ImGui.SetCurrentContext(fh); ImGuiImplD3D11.SetCurrentContext(fh);
+        fh = ImGui.CreateContext(); ImGui.SetCurrentContext(fh); var fio = ImGui.GetIO(); fio.IniFilename = null; ImGuiImplD3D11.SetCurrentContext(fh);
         ImGuiImplD3D11.Init(new ID3D11DevicePtr((Hexa.NET.ImGui.Backends.D3D11.ID3D11Device*)d),
                             new ID3D11DeviceContextPtr((Hexa.NET.ImGui.Backends.D3D11.ID3D11DeviceContext*)x));
 
         void** slot = *(void***)sc + 8; uint old; VirtualProtect(slot, 4, 4, &old);
         real = (delegate* unmanaged[Stdcall]<IDXGISwapChain*, uint, uint, int>)*slot;
         delegate* unmanaged[Stdcall]<IDXGISwapChain*, uint, uint, int> pp = &patched_present; *slot = pp;
-        EarlyDraw.Attach(sc, dev, ctx, sample_hud(), Console.WriteLine);
+        var hud = sample_hud();
+        EarlyDraw.Attach(sc, dev, ctx, hud, Console.WriteLine);
 
         if (EarlyDraw.Shown) { errors++; Console.WriteLine("shown before anything was drawn"); }
         void present() {
@@ -162,7 +208,8 @@ unsafe class Program {
             present();
             if (EarlyDraw.TakeDrawn()) drawn++;
         }
-        keep_last = true; check_widgets(present);
+        keep_last = true; check_widgets(present); keep_last = false; check_layout(hud);
+        present();
         if (!EarlyDraw.Shown) { errors++; Console.WriteLine("not shown after drawing"); }
         System.Threading.Thread.Sleep(1200);
         if (EarlyDraw.Shown) { errors++; Console.WriteLine("still shown a second after the drawing stopped"); }

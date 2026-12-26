@@ -41,58 +41,68 @@ public sealed unsafe partial class DjoseHudModule {
         if (st.show_ground.get() && on_map) draw_ground(dl, display, k);
 
         // top centre: always drawn while the mod is loaded, whatever is switched off
-        float under = draw_title(dl, display, k, $"DJOSE SKIP PRACTICE HUD  v{VERSION}   attempt {attempt}");
+        Vector2 title = draw_title(dl, display, k, $"DJOSE SKIP PRACTICE HUD  v{VERSION}   attempt {attempt}");
+        float under = title.Y;
         if (st.show_debug.get()) {
             string dbg = $"frame {frame}   lang {Djose.Lang ?? "?"}   extra steps {extra}   counter jumps {missed}"
                        + (on_map ? "" : "   (Crusader not here)");
             text(dl, new((display.X - measure(dbg, 13f * k).X) / 2f, under + 6f * k), dbg, 13f * k, Col.DIM, true);
+            under += 24f * k;
         }
 
         // centre left, clear of the encounters toggle and the minimap at the top left
-        float left_y = display.Y * 0.45f - 88f * k;
-        if (st.show_stats.get()) left_y = draw_stats(dl, new(16f, display.Y * 0.45f), k, ChartView.From(kinds)) + 8f * k;
-        if (st.show_turbo.get()) draw_turbo(dl, new(16f, left_y), k, TurboRow.From(turbo));
+        ChartView  chart = ChartView.From(kinds);
+        TurboRow[] rows  = TurboRow.From(turbo);
+        BarsView?  view  = BarsView.From(bars);
+        bool       show_bars = st.show_bars.get();
+        // the bars keep their place while they are hidden, so the others do not jump when they show
+        LeftSide left = LeftSide.From(display.Y, under + 8f, k, st.show_stats.get() ? stats_height(chart) : 0f,
+            st.show_turbo.get() ? turbo_height(rows) : 0f, show_bars ? bars_height(view) * LeftSide.BARS_K : 0f);
+        if (st.show_stats.get()) draw_stats(dl, new(LeftSide.EDGE, left.ChartTop), left.K, chart);
+        if (st.show_turbo.get()) draw_turbo(dl, new(LeftSide.EDGE, left.TurboTop), left.K, rows);
 
         // bottom left, near the dialogue and the characters' feet, a size up from the log
-        if (st.show_bars.get() && BarsView.From(bars) is BarsView view)
-            draw_bars(dl, new(16f, display.Y - 16f), k * 1.25f, view);
+        if (show_bars && view != null) draw_bars(dl, new(LeftSide.EDGE, display.Y - LeftSide.EDGE), left.K * LeftSide.BARS_K, view);
 
         // bottom right, clear of the dialogue
+        float left_end = LeftSide.EDGE + 8f + left.K * (show_bars ? LeftSide.BARS_WIDTH : LeftSide.WIDTH);
         float log_top = display.Y - 16f;
-        if (st.show_log.get()) log_top = draw_log(dl, display, font, log);
+        if (st.show_log.get()) log_top = draw_log(dl, display, font, log, left_end);
 
         // right edge, from the top down to the log
         float top = 16f, height = log_top - 16f - top;
         if (st.show_strip.get() && on_map && height > 200f) {
             float w = 2f * RoadData.HALF_WIDTH * (height - 56f * k) / RoadData.LENGTH;   // as draw_strip scales it
-            draw_strip(dl, new(display.X - 24f - w, top), height, k, snaps, bars, st.show_closeups.get() ? closeups : []);
+            draw_strip(dl, new(display.X - 24f - w, top), height, k, snaps, bars, st.show_closeups.get() ? closeups : [], title + new Vector2(8f), left_end);
         }
     }
 
     /// <summary>The title box, top centre.</summary>
-    /// <returns>The box's bottom edge.</returns>
-    private static float draw_title(ImDrawListPtr dl, Vector2 display, float k, string title) {
+    /// <returns>The box's bottom right corner.</returns>
+    private static Vector2 draw_title(ImDrawListPtr dl, Vector2 display, float k, string title) {
         float   size = 17f * k;
         Vector2 box  = measure(title, size) + new Vector2(20f * k, 12f * k), at = new((display.X - box.X) / 2f, 12f);
         panel(dl, at, box, 8f * k, 1f, 1.5f);
         text(dl, at + new Vector2(10f * k, 6f * k), title, size, Col.TIDUS);
-        return at.Y + box.Y;
+        return at + box;
     }
 
-    /// <summary>The session chart, its left edge at <paramref name="at"/>.X and centred on <paramref name="at"/>.Y.</summary>
-    /// <returns>The chart's bottom edge.</returns>
-    private static float draw_stats(ImDrawListPtr dl, Vector2 at, float k, ChartView view) {
+    // the heights are at normal size (k = 1)
+    private static float stats_height(ChartView view) => Math.Max(176f, 54f + view.Slices.Length * 20.25f);
+    private static float turbo_height(TurboRow[] rows) => rows.Length * 22.4f + 16f;
+
+    /// <summary>The session chart, its top left corner at <paramref name="at"/>.</summary>
+    private static void draw_stats(ImDrawListPtr dl, Vector2 at, float k, ChartView view) {
         float r = 62f * k, t = 15f * k, row = t * 1.35f;
-        float w = 2f * r + 250f * k, h = Math.Max(2f * r + 52f * k, 40f * k + view.Slices.Length * row + 14f * k);
-        at = new(at.X, at.Y - h / 2f);
+        float w = LeftSide.WIDTH * k, h = stats_height(view) * k;
         panel(dl, at, new(w, h), 14f * k);
         text(dl, at + new Vector2(12f * k, 8f * k), view.Head, 16f * k, view.HeadCol);
         Vector2 c = at + new Vector2(14f * k + r, 40f * k + r);
-        if (view.Slices.Length == 0) { dl.AddCircle(c, r, Col.EDGE, 0, 2f); return at.Y + h; }
-        // each slice drawn in quarter-circle pieces, so each piece is convex
+        if (view.Slices.Length == 0) { dl.AddCircle(c, r, Col.EDGE, 0, 2f); return; }
+        // each slice drawn in quarter-circle pieces, so each piece is convex; they overlap a little, or the joins show
         foreach (Slice s in view.Slices) {
             for (float s0 = s.From; s0 < s.To - 1e-4f; s0 += MathF.PI / 2f) {
-                dl.PathLineTo(c); dl.PathArcTo(c, r, s0, Math.Min(s.To, s0 + MathF.PI / 2f), 16); dl.PathFillConvex(Col.KINDS[(int)s.Kind]);
+                dl.PathLineTo(c); dl.PathArcTo(c, r, Math.Max(s.From, s0 - 0.03f), Math.Min(s.To, s0 + MathF.PI / 2f), 16); dl.PathFillConvex(Col.KINDS[(int)s.Kind]);
             }
             if (view.Slices.Length > 1) dl.AddLine(c, c + new Vector2(MathF.Cos(s.From), MathF.Sin(s.From)) * r, Col.INK, 2f);
         }
@@ -103,13 +113,12 @@ public sealed unsafe partial class DjoseHudModule {
             text(dl, new(lx + 17f * k, ly), s.Label, t, Col.WHITE);
             ly += row;
         }
-        return at.Y + h;
     }
 
     /// <summary>The turbo and dialogue widget, its top left corner at <paramref name="at"/>.</summary>
     private static void draw_turbo(ImDrawListPtr dl, Vector2 at, float k, TurboRow[] rows) {
-        float t = 16f * k, row = t * 1.4f, w = 374f * k, y = at.Y + 8f * k;
-        panel(dl, at, new(w, rows.Length * row + 16f * k), 14f * k);
+        float t = 16f * k, row = t * 1.4f, w = LeftSide.WIDTH * k, y = at.Y + 8f * k;
+        panel(dl, at, new(w, turbo_height(rows) * k), 14f * k);
         foreach (TurboRow r in rows) {
             text(dl, new(at.X + 12f * k, y), r.Name, t, Col.WHITE);
             float x = at.X + 84f * k;
@@ -123,25 +132,32 @@ public sealed unsafe partial class DjoseHudModule {
     }
 
     /// <summary>The log, bottom right, like a terminal: newest at the bottom.</summary>
+    /// <param name="left">the left side's widgets end here: the log stays clear of them</param>
     /// <returns>The first line's top edge.</returns>
-    private float draw_log(ImDrawListPtr dl, Vector2 display, float font, (long f, string t, EvKind k)[] log) {
+    private float draw_log(ImDrawListPtr dl, Vector2 display, float font, (long f, string t, EvKind k)[] log, float left) {
         ImGui.PushFont(null, font);
-        float line_h = ImGui.GetTextLineHeightWithSpacing(), width = display.X * (float)_settings.log_width.get() / 100f;
-        List<(string text, uint col)> lines = LogView.Lines(log, (int)_settings.log_lines.get(), width, s => ImGui.CalcTextSize(s).X);
+        float line_h = ImGui.GetTextLineHeightWithSpacing(), width = Math.Min(display.X * (float)_settings.log_width.get() / 100f, display.X - 32f - left);
+        int most = Math.Min((int)_settings.log_lines.get(), (int)(display.Y * 0.45f / line_h));   // leaves room for the map
+        List<(string text, uint col)> lines = LogView.Lines(log, most, width, s => ImGui.CalcTextSize(s).X);
         Vector2 pos = new(display.X - 24f - width, display.Y - 16f - lines.Count * line_h);
         Vector2 tl = pos - new Vector2(8f, 6f), br = pos + new Vector2(width + 8f, lines.Count * line_h + 6f);
         dl.AddRectFilled(tl, br, Col.LOG_BOX, 6f);
         dl.AddRect      (tl, br, Col.TIDUS, 6f);
+        Boxes?.Add((tl, br));
         for (int i = 0; i < lines.Count; i++) text(dl, pos + new Vector2(0f, i * line_h), lines[i].text, font, lines[i].col, true);
         ImGui.PopFont();
         return pos.Y;
     }
 
     // ---- shared by the widgets ----
+    /// <summary>Every box of the last drawing, for tools/earlytest to check that none overlap.  Null in the game.</summary>
+    internal static List<(Vector2 min, Vector2 max)>? Boxes = null;
+
     /// <summary>A widget's box: dark, see-through, with a light edge.</summary>
     private static void panel(ImDrawListPtr dl, Vector2 at, Vector2 size, float round, float alpha = 1f, float edge = 2f) {
         dl.AddRectFilled(at, at + size, Col.Fade(Col.BOX, alpha), round);
         dl.AddRect      (at, at + size, Col.Fade(Col.EDGE, alpha), round, edge);
+        Boxes?.Add((at, at + size));
     }
 
     private static Vector2 measure(string t, float size) {

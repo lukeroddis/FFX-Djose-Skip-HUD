@@ -7,7 +7,7 @@ public sealed unsafe partial class DjoseHudModule {
     private const uint ROAD_FILL = 0xAA38231B, ROAD_EDGE = 0xCCFFD6C9, HOLE = 0xCC1A0D0B, TRIG_COL = 0xFFD97AFF,
                        GOLD = 0xFF8AD9FF;
 
-    private void draw_strip(ImDrawListPtr dl, Vector2 at, float height, float k, Snap[] snaps, BarsState? bars, Closeup[] cls) {
+    private void draw_strip(ImDrawListPtr dl, Vector2 at, float height, float k, Snap[] snaps, BarsState? bars, Closeup[] cls, Vector2 clear, float left_end) {
         const float PAD = 28f;
         float S = (height - 2f * PAD * k) / RoadData.LENGTH;            // px per game unit
         float w = 2f * RoadData.HALF_WIDTH * S;
@@ -60,12 +60,18 @@ public sealed unsafe partial class DjoseHudModule {
         // (clear of the strip's ends), joined by two light lines
         if (snaps.Length == 0) return;
         Snap cur = snaps[^1];
-        float size = 300f * k;
-        foreach (Closeup c in cls) {
+        // small enough for two under each other (or three, should that ever happen)
+        float gap = 8f * k, bottom = at.Y + height, most = Math.Max(2, cls.Length);
+        float left = at.X - 16f * k, size = Math.Min(Math.Min(300f * k, left - left_end), (height - gap * (most - 1)) / most);
+        // clear of the title, if they are wide enough to reach it
+        float top = left - size < clear.X ? clear.Y : at.Y;
+        size = Math.Min(size, (bottom - top - gap * (most - 1)) / most);
+        // W3 goes to the top, so it never covers the Priest while you get into position
+        float[] tops = LeftSide.Stack([.. cls.Select(c => c.Area == Area.W3 ? top : G(c.Centre).Y)], size, gap, top, bottom);
+        for (int i = 0; i < cls.Length; i++) {
+            Closeup c = cls[i];
             Vector2 sc = G(c.Centre); float half = c.Span * S / 2f;
-            // W3 goes to the top of the screen, so it never covers the Priest while you get into position
-            float cy = c.Area == Area.W3 ? at.Y + size / 2f : Math.Clamp(sc.Y, at.Y + size / 2f, at.Y + height - size / 2f);
-            Vector2 box0 = new(at.X - 16f * k - size, cy - size / 2f), box1 = box0 + new Vector2(size, size);
+            Vector2 box0 = new(left - size, tops[i]), box1 = box0 + new Vector2(size, size);
             dl.AddRect(sc - new Vector2(half, half), sc + new Vector2(half, half), Col.Fade(0xDDFFFFFF, c.Alpha), 0, 1.5f);
             dl.AddLine(sc + new Vector2(-half, -half), new(box1.X, box0.Y), Col.Fade(0x70FFFFFF, c.Alpha), 1f);
             dl.AddLine(sc + new Vector2(-half,  half), box1, Col.Fade(0x70FFFFFF, c.Alpha), 1f);

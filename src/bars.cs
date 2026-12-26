@@ -3,17 +3,27 @@
 namespace DjoseHud;
 
 public sealed unsafe partial class DjoseHudModule {
+    private const float VERDICT_Y = 180f;   // under the Crusader bar and its outside labels
+
+    /// <summary>The verdict under the bars, wrapped to the box.</summary>
+    private static List<Line> verdict_lines(BarsView view, float k) {
+        List<Line> lines = [];
+        foreach (Line v in view.Verdict)
+            foreach (string l in LogView.Wrap(v.Text, 416f * k, s => measure(s, v.Size * k).X)) lines.Add(v with { Text = l });
+        return lines;
+    }
+    private static float verdict_height(List<Line> lines) => VERDICT_Y + lines.Sum(l => l.Size * 1.3f) + 8f;
+
+    /// <summary>The room to keep for the bars, at normal size: four lines of verdict, or more if it is longer.</summary>
+    private static float bars_height(BarsView? view) => Math.Max(280f, view == null ? 0f : verdict_height(verdict_lines(view, 1f)));
+
     /// <summary>The frame bars, 200 frames across, drawn up from the box's bottom-left corner: its height changes.</summary>
     private static void draw_bars(ImDrawListPtr dl, Vector2 at, float k, BarsView view) {
         float w = 440f * k, bx = at.X + 14f * k, bw = w - 28f * k, px = bw / 200f, bh = 26f * k;
         float t_small = 15f * k, t_mid = 17f * k, t_big = 24f * k, t_mark = 13f * k;
 
-        // the verdict under the bars, wrapped to the box
-        List<Line> lines = [];
-        foreach (Line v in view.Verdict)
-            foreach (string l in LogView.Wrap(v.Text, w - 24f * k, s => measure(s, v.Size * k).X)) lines.Add(v with { Text = l });
-        float rows_y = 180f * k;   // under the Crusader bar and its outside labels
-        float h = lines.Count == 0 ? 176f * k : rows_y + lines.Sum(l => l.Size * k * 1.3f) + 8f * k;
+        List<Line> lines = verdict_lines(view, k);
+        float h = (lines.Count == 0 ? 176f : verdict_height(lines)) * k;
         at = new(at.X, at.Y - h);
         panel(dl, at, new(w, h), 14f * k);
 
@@ -58,7 +68,7 @@ public sealed unsafe partial class DjoseHudModule {
         Bar(at.Y + 56f * k, "Tidus: Talk + Run, then the chocobo is held", view.Tidus, view.Target);
         Bar(at.Y + 120f * k, "Crusader: Pray + Spin + Stay", view.Crusader, null);
 
-        float ry = at.Y + rows_y;
+        float ry = at.Y + VERDICT_Y * k;
         foreach (Line l in lines) { text(dl, new(at.X + 12f * k, ry), l.Text, l.Size * k, l.Col); ry += l.Size * k * 1.3f; }
     }
 }

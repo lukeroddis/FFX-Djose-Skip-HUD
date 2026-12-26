@@ -1,38 +1,51 @@
 # Djose Skip Practice HUD
 
-A practice and learning tool for the Djose Skip in **Final Fantasy X HD Remaster** (PC). Live information is overlayed onto the game, to aid the runner in their understanding of the skip.
+A practice and learning tool for the Djose Skip in **Final Fantasy X HD Remaster** (PC). Live information is overlaid onto the game, to aid the runner in their understanding of the skip.
 
 It is a mod for the [Fahrenheit](https://github.com/fahrenheit-crew/fahrenheit) framework, built and tested on version 1.1.0.
-
-Status: in development, not released.
 
 > [!IMPORTANT]
 > **For practice and learning only. The mod is not allowed in a submitted run on the [FFX leaderboards](https://www.speedrun.com/ffx).**
 >
 > By installing the mod you accept to only use it as a learning aid and submitting a run with the mod installed may result in a rejected submission or leaderboard ban.
 
-## Installing
+![A successful Djose Skip from X-1 with the HUD on (the encounters are cut out)](docs/images/hud.gif)
+
+## ⚡Installing
 
 1. Install [Fahrenheit](https://github.com/fahrenheit-crew/fahrenheit/blob/main/docs/guides/guide-install.md), following their instructions for setting up.
-2. Copy the `djosehud` folder into Fahrenheit's `mods` folder.
-3. Add a line with `djosehud` to the file `mods/loadorder` (make an empty file with that name if there isn't one).
-4. *Optional:* To launch from Steam (e.g. to use their Turbo), Games->Add a Non-Steam Game to My Library...->Browse for the fhstart executable.
-5. Start the game from Fahrenheit's launcher, `fhstart`, or via Steam.
+2. *Optional:* To launch from Steam (e.g. to use their Turbo), `Games -> Add a Non-Steam Game to My Library -> Browse` for the `fhstart` executable.
+3. Download the latest `djosehud.zip` from the [Releases](https://github.com/lukeroddis/ffx-djose-skip/releases) page.
+4. Launch Fahrenheit `fhstart` (from Steam if applicable), use the `Mods > Install Mod` command to install `djosehud.zip`
+5. *Optional:* Install the [Extra Fixes and Patches](https://github.com/fahrenheit-crew/fh-mods-efp/releases/) mod in the same way. This enables a Soft Reset feature to allow for logging multiple attempts in one session.
+6. Check the Enabled box for Djose Skip Practice HUD, and launch Final Fantasy X.
 
-To remove it, delete the `djosehud` folder and its line in `loadorder`.
+To uninstall, delete the `mods/djosehud` folder and its line in the `loadorder` file.
 
-The mod only reads the game's state, draws an overlay and writes its own logs. It does not change the game or your save files.
+The mod only reads the game's state, draws an overlay and writes its own logs. It does not change the game or your save files, and no analytics are collected.
 
-## Features
+## 🤖 AI Disclaimer
+This passion project was made by an FFX speedrunner working with an AI assistant, Claude by Anthropic.
 
-### Frame Widget
+- [**Luke Roddis**](https://github.com/lukeroddis) led the project: knowledge of the skip, logging of practice attempts for better understanding of the skip, design decisions for the HUD, reviewed code and performed manual testing.
+- [**Claude**](https://claude.com/claude-code) wrote most of the code and automated tests, analysed and summarised logged attempts, and wrote some documentation.
+
+The mod itself does not contain AI. Changes are checked with automated tests and by playing with the mod in-game. Mistakes are still possible, so please [report](#1-reporting-an-issue) anything that looks wrong. AI contributions are welcome, see the [Contributing](#-contributing) section.
+
+## 🎮 Features
+
+### 1. Frame Widget
+
 Shows the number of frames spent on each action by Tidus and the Crusader, growing as a live progress bar. The equation for the number of frames the Chocobo is held by the Crusader is:
 
 Hold = Pray + Spin + Stay - Talk - Run
 
-For an X-1 Setup, the Chocobo needs to be held by exactly 136 frames, and for a X Setup, they required to be held for exactly 132 frames. The result is shown once the chocobo is released from the hold.
+For an X-1 Setup, the Chocobo needs to be held by exactly 136 frames, and for an X Setup, it needs to be held for exactly 132 frames. The result is shown once the chocobo is released from the hold.
 
-### Turbo Widget
+![The Frame Widget counting Talk, Run and Hold until the chocobo is released](docs/images/frame-widget.gif)
+
+### 2. Turbo Widget
+
 Shows information pertaining to your Turbo speed and the effect this has on the Talk frame length and the Crusader stepping. Use this information to adjust your turbo setting, so you get a more reliable Talk speed whilst balancing overstepping risk, as well as finding a good setup for your chosen Talk speed.
 
 The game looks at the button once per frame, so the fastest press it can see is one every 2 frames, alternating between button press and button release (~66.7 ms).
@@ -41,20 +54,37 @@ The game looks at the button once per frame, so the fastest press it can see is 
 - **skip**: it came a frame late. Every turbo slower than 66.7 ms skips beats at an increasing rate, (e.g. about 5% at 68.4 ms, 11% at 70.4 ms, 22% at 74 ms).
 - **miss**: the game never saw a press, so the gap was 4 frames. This happens when the turbo is as fast as the game can see or faster, or uneven.
 
-### Session Chart
-A pie chart to show your success rate with the skip relative to failures; Chocobo/Clasko too fast, Encounter Failure, Priest Positioning, and Overstepping. **Recommended:** Install a soft reset mod such as the [Fahrenheit: Extra Fixes And Patches](https://github.com/fahrenheit-crew/fh-mods-efp/releases/) mod so this information is retained for an entire session.
+![The Turbo Widget updating as Tidus talks to the Crusader](docs/images/turbo-widget.gif)
 
-### Djose Highroad Map
+### 3. Session Chart
+
+A pie chart to show your success rate with the skip relative to failures; Chocobo/Clasko too fast, Encounter Failure, Priest Positioning, and Overstepping.
+
+![The Session Chart after 24 attempts](docs/images/session-chart.png)
+
+### 4. Djose Highroad Map
+
 A top-down view of the road and the live position of Tidus and the key NPCs on it.
 
-### Zoom-In View
+<img src="docs/images/map.png" alt="The Djose Highroad Map" height="450">
+
+### 5. Zoom-In View
+
 A close-up view of several key moments on the road, namely the Crusader Setup, Waypoint 3 (W3) and the Priest Setup.
 
-### Road Markers
+![The Zoom-In View at W3, then following Tidus from the Priest](docs/images/zoom-in.gif)
+
+### 6. Road Markers
+
 A cyan dot at Tidus' centre in the road, as well as a green outline next to the Priest to aid in positioning for both the Crusader and Priest Setup.
 
-### Log Widget and Outputted Logs
+![The green outline and talk range by the Priest, and the dot under Tidus](docs/images/road-markers.png)
+
+### 7. Log Widget and Outputted Logs
+
 A verbose log outputting details of events with their session frame number. This is also outputted to `logs/[session]/DjoseHud.DjoseHudModule.log` for debugging or post-session analysis.
+
+![The Log Widget](docs/images/log.png)
 
 Session data is also appended to `logs/djosehud_sessions.csv` in the Fahrenheit folder, so information pertaining to success rate, turbo variance, language chosen, etc can be collated across multiple sessions.
 For logging of the number of frames for Talks, counts such as `26x27 27x3` mean Talk 26 came up 27 times and Talk 27 three times.
@@ -62,23 +92,25 @@ For logging of the number of frames for Talks, counts such as `26x27 27x3` mean 
 To compare turbo settings, close the game, change the setting and start the game again: each session gets its own line. The last column is free for your own notes, for example which setting it was. Close the
 spreadsheet while you play, or the mod cannot save to it.
 
-### Customise Widgets
+### 8. Customise Widgets
+
 Press **F7** in-game to hide/show each widget, as well as change the text size.
 
-## Contributing
+## 📝 Contributing
 
-Fixes, new features and other contributions are welcome. AI contributions are also welcome, though please ensure changes are human-reviewed, with builds and tests passing. Notes for AI coding assistants are in [AGENTS.md](AGENTS.md).
+Fixes, new features and other contributions are welcome. AI contributions are also welcome, please ensure changes are human-reviewed, with correct co-attribution on commits and pull requests, as well as builds and tests passing. Notes for AI coding assistants are in [AGENTS.md](AGENTS.md).
 
-## Reporting a problem/Feature Request
+### 1. Reporting an Issue
 
 Every time the game starts, Fahrenheit makes a new folder in `logs`, named after the date and time. Zip the folder from the
 session with the problem and add it to a newly created issue. It holds everything the on-screen log showed (`DjoseHud.DjoseHudModule.log`), your
-HUD settings, and Fahrenheit's own messages. Give as much detail in the issue ticket with the problem or feature request.
+HUD settings, and Fahrenheit's own messages. Give as much detail of the problem or feature request in the ticket.
 
-## Known limits
-- The settings menu is in English for every game language.
+### 2. Known Issues
 
-## Building
+- Settings menu is only in English currently.
+
+## 🛠️ Development
 
 Needs the .NET 11 SDK. Close the game before copying a new build over the old one.
 
@@ -88,7 +120,7 @@ dotnet build -c Debug
 
 The mod ends up in `artifacts/deploy/dbg/mods/djosehud`.
 
-## Testing
+## 🧪 Testing
 
 ```
 dotnet test
@@ -102,6 +134,6 @@ that each widget is in the picture at the point where OBS copies it, and that th
 
 Reading the game's memory can only be checked in the game: play an attempt and compare the log with what happened.
 
-## Licence
+## 📄 Licence
 
 MIT, see [LICENSE](LICENSE). Based on the Fahrenheit template mod.
