@@ -3,6 +3,11 @@
 The version shows in the HUD's title (so in recordings too), at the top of every log, in the sessions file and in
 Fahrenheit's mod list. The middle number goes up for new features, the last one for fixes. 1.0.0 will be the first release.
 
+## 0.3.7 (2026-12-26)
+
+- New name and address for the project: https://github.com/lukeroddis/FFX-Djose-Skip-HUD
+- Marked as a Windows program, which clears the build warnings. Nothing changes in the game
+
 ## 0.3.6 (2026-12-26)
 
 - The widgets no longer overlap at bigger text sizes or on smaller screens: the left side moves up as it grows, and stops
