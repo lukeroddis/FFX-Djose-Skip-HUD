@@ -10,6 +10,6 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../../src/*.cs" />
-    <PackageReference Include="Fahrenheit" Version="1.0.0" />
+    <PackageReference Include="Fahrenheit" Version="1.1.0" />
   </ItemGroup>
 </Project>

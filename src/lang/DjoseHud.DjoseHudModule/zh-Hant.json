@@ -9,6 +9,10 @@
     "settings.show_verdict.desc": "Under the bars: how long the chocobo was held, what that gives, and the result.",
     "settings.show_stats.name": "Session chart",
     "settings.show_stats.desc": "Centre left: a pie chart of every result since the game started (success, chocobo too fast, Clasko too fast, behind Clasko, Priest position, encounter, overstep). Resets before the trigger are not counted.",
+    "settings.show_turbo.name": "Turbo and dialogue",
+    "settings.show_turbo.desc": "Centre left, under the session chart: your turbo's real speed as the game sees it, and how many frames the Crusader's 1-line and 2-line texts take you to clear (Talk), since the game started. The game cannot see a turbo faster than about 67 ms.",
+    "settings.reset_turbo.name": "  Start these numbers again",
+    "settings.reset_turbo.desc": "Flip this switch, either way, to clear the turbo and dialogue numbers, for example after changing your turbo setting.",
     "settings.show_log.name": "Log",
     "settings.show_log.desc": "The full event log in the bottom-right corner, like a terminal. Long lines wrap.",
     "settings.log_lines.name": "Log lines",
@@ -26,7 +30,5 @@
     "settings.show_closeups.name": "  Close-ups",
     "settings.show_closeups.desc": "Zoomed-in boxes beside the road strip, at true size: at the Crusader (from your first talk, through the setup, until just after his release), at W3 (the chocobo catching Clasko; shown at the top, clear of the Priest) and following Tidus to the cutscene line.",
     "settings.show_ground.name": "Road markers (test)",
-    "settings.show_ground.desc": "Marks painted on the ground in the game picture: a small dot at Tidus's centre, and the Priest's green stand strip with his talk range (dashed).",
-    "settings.show_angle.name": "  Where to stand",
-    "settings.show_angle.desc": "Green marks on the ground beside the Crusader, while he stands on X-3 to X before the trigger: where to hug him so the final talk gives the target Hold. On X-3/X-2: for the final on X-1 (his step there shoves you into place). On X-1: stay on X-1, or set up for X. On X: stay on X. Brighter green: your language's usual Talk; fainter: one frame slower."
+    "settings.show_ground.desc": "Marks painted on the ground in the game picture: a small dot at Tidus's centre, and a green outline of where to stand by the Priest, with his talk range (dashed)."
 }

@@ -6,7 +6,8 @@ namespace DjoseHud;
  *
  * The attempt events of sim/live_logger.py (talks, trigger, release, pincer, W3, Priest stand, result and why)
  * detected inside the game.  Two views, each switchable in the F7 menu (settings.cs):
- *  - the title, top centre (always drawn); the session chart, top left;
+ *  - the title, top centre (always drawn); the session chart, centre left, and under it the turbo's speed and the
+ *    dialogue lengths (dialogue.cs, turbo.cs);
  *  - the frame bars, bottom left: the OBS overlay's two bars, counted from the last talk and growing frame by frame
  *    (Tidus: Talk + Run + Hold; the Crusader: Pray + Spin + Stay; both end on his release);
  *  - the road strip, right side: the OBS overlay's strip (simplified outline from RoadData, road running up the screen)
@@ -32,9 +33,6 @@ public sealed unsafe partial class DjoseHudModule : FhModule {
     /// <summary>A close-up to draw: the area (game position, size in game units), its title and how faded in (0-1).</summary>
     private readonly record struct Closeup(Vector2 centre, float span, string title, float alpha);
     private Closeup[] _closeups = [];
-    /// <summary>For the angle marks: his stop, whether he stands still there, and whether the next talk is "again" (Stay 1).</summary>
-    private readonly record struct Aim(string spot, bool still, bool again, bool running);
-    private Aim? _aim;
 
     // close-up timing (game thread only), as overlay_template.html works it out live
     private int     _cl_attempt = -1;
@@ -58,6 +56,7 @@ public sealed unsafe partial class DjoseHudModule : FhModule {
     public DjoseHudModule() {
         _det      = new Detector(on_event);
         _settings = new DjoseHudSettings();   // must be made in the constructor (Fahrenheit rule)
+        init_turbo();
     }
 
     public override bool init(FhModContext mod_context, FileStream global_state_file) {
@@ -130,11 +129,11 @@ public sealed unsafe partial class DjoseHudModule : FhModule {
             if (_last_battle != -1) _det.Battle(battle, FhUtil.get_at<ushort>(Djose.BATTLE_FORMATION));
             _last_battle = battle;
         }
-        if (battle != 0) { _have_last = false; return; }
+        if (battle != 0) { _have_last = false; turbo_break(); return; }
 
         bool on_map = find_actors(out Vector2 tid, out Vector2 crus, out float crot, out int prio, out Vector2? choco, out Vector2? lead, out int btn, out Vector2? elma);
         if (!on_map) {
-            _det.Lost(); _have_last = false;
+            _det.Lost(); _have_last = false; turbo_break();
             lock (_lock) { _frame = counter; _on_map = false; _snaps.Clear(); }
             return;
         }
@@ -163,15 +162,10 @@ public sealed unsafe partial class DjoseHudModule : FhModule {
         long step = counter + _extra_steps;
         _det.GameSpeed(FhUtil.get_at<byte>(Djose.GAME_SPEED));
         _det.Update(step, tid, crus, crot, prio, choco, lead, btn);
+        turbo_step(step);
 
         BarsState? bars = _det.Bars;
-        Vector2? prev_crus = null;
-        lock (_lock) if (_snaps.Count > 0) prev_crus = _snaps[^1].crus;
-        double cs_now = Djose.Road(crus).along;
-        Aim aim = new(Djose.SpotName(cs_now), prev_crus is Vector2 pc && Vector2.Distance(pc, crus) < 0.01f,
-                      _det.LastTalkS is double ls && Math.Round((cs_now - ls) / Djose.GRID_STEP) == 0, _det.Running);
         lock (_lock) {
-            _aim = aim;
             _frame = counter; _on_map = true; _bars = bars;
             _snaps.Add(new(tid, crus, crot, choco, lead, elma));
             if (_snaps.Count > TRAIL + 1) _snaps.RemoveAt(0);
@@ -404,7 +398,8 @@ public sealed unsafe partial class DjoseHudModule : FhModule {
     private static readonly uint[] KIND_COL = [GREEN, CHOCO, 0xFF9A9AFF /* light red, Clasko */, 0xFF439FFF /* orange */, PRIEST_COL, 0xFFFF8C5B /* blue, encounter */, 0xFFA0A0A0, 0xFF606060];
 
     /// <summary>The session chart, its left edge at <paramref name="at"/>.X and centred on <paramref name="at"/>.Y.</summary>
-    private static void draw_stats(ImDrawListPtr dl, Vector2 at, float k, int[] kinds) {
+    /// <returns>The chart's bottom edge.</returns>
+    private static float draw_stats(ImDrawListPtr dl, Vector2 at, float k, int[] kinds) {
         int total = kinds.Sum();
         float r = 62f * k, t = 15f * k, row = t * 1.35f;
         int shown = kinds.Count(n => n > 0);
@@ -416,7 +411,7 @@ public sealed unsafe partial class DjoseHudModule : FhModule {
             : $"This session: {kinds[0]}/{total} successes ({100.0 * kinds[0] / total:F0}%)";
         text(dl, at + new Vector2(12f * k, 8f * k), head, 16f * k, total > 0 && kinds[0] > 0 ? GREEN : WHITE);
         Vector2 c = at + new Vector2(14f * k + r, 40f * k + r);
-        if (total == 0) { dl.AddCircle(c, r, EDGE, 0, 2f); return; }
+        if (total == 0) { dl.AddCircle(c, r, EDGE, 0, 2f); return at.Y + h; }
         // the pie: clockwise from the top, success first; each slice drawn in quarter-circle pieces so each is convex
         float a0 = -MathF.PI / 2f;
         for (int i = 0; i < kinds.Length; i++) {
@@ -438,6 +433,7 @@ public sealed unsafe partial class DjoseHudModule : FhModule {
             text(dl, new(lx + 17f * k, ly), $"{Djose.KINDS[i]}  {kinds[i]}  ({100.0 * kinds[i] / total:F0}%)", t, WHITE);
             ly += row;
         }
+        return at.Y + h;
     }
 
     // overlay colours (ImGui wants ABGR)
@@ -601,10 +597,10 @@ public sealed unsafe partial class DjoseHudModule : FhModule {
     /// <summary>The whole HUD, called by EarlyDraw (early.cs) before the frame is handed over, so recordings show it.</summary>
     private void draw_hud(ImDrawListPtr dl, Vector2 display) {
         (long f, string t, EvKind k)[] log;
-        BarsState? bars; Snap[] snaps; int[] kinds; Closeup[] cls; Aim? aim;
-        uint frame; int attempt; bool on_map; long extra, missed;
+        BarsState? bars; Snap[] snaps; int[] kinds; Closeup[] cls;
+        uint frame; int attempt; bool on_map; long extra, missed; TurboStats turbo;
         lock (_lock) {
-            log = [.. _log]; aim = _aim; bars = _bars; snaps = [.. _snaps]; kinds = [.. _kinds]; cls = _closeups;
+            log = [.. _log]; turbo = _turbo_stats; bars = _bars; snaps = [.. _snaps]; kinds = [.. _kinds]; cls = _closeups;
             frame = _frame; attempt = _attempt; on_map = _on_map; extra = _extra_steps; missed = _missed;
         }
         DjoseHudSettings st = _settings;
@@ -613,7 +609,7 @@ public sealed unsafe partial class DjoseHudModule : FhModule {
         float         k       = font / 18f;
 
         // ---- road markers (test), painted on the ground: drawn first, under everything else ----
-        if (st.show_ground.get() && on_map) draw_ground(dl, display, k, st.show_angle.get() ? aim : null, snaps.Length > 0 ? snaps[^1] : null);
+        if (st.show_ground.get() && on_map) draw_ground(dl, display, k);
 
         // ---- the title, top centre: always drawn while the mod is loaded, whatever is switched off ----
         float   tk    = 17f * k;
@@ -627,7 +623,9 @@ public sealed unsafe partial class DjoseHudModule : FhModule {
         }
 
         // ---- the session chart, centre left (clear of the encounters toggle and the minimap at the top left) ----
-        if (st.show_stats.get()) draw_stats(dl, new(16f, display.Y * 0.45f), k, kinds);
+        float left_y = display.Y * 0.45f - 88f * k;
+        if (st.show_stats.get()) left_y = draw_stats(dl, new(16f, display.Y * 0.45f), k, kinds) + 8f * k;
+        if (st.show_turbo.get()) draw_turbo(dl, new(16f, left_y), k, turbo);
 
         // ---- the frame bars, bottom left (near the dialogue and the characters' feet), a size up from the log ----
         draw_bars(dl, new(16f, display.Y - 16f), k * 1.25f, bars);

@@ -51,9 +51,9 @@ internal sealed class Detector {
     private readonly Action<long, string, EvKind> _emit;   // (frame, text for the log, colour)
 
     public int Number { get; private set; } = 1;
-    /// <summary>Where he was on his road at the last talk (null before one), and whether an attempt is running (trigger crossed).</summary>
-    public double? LastTalkS => _talk_s;
-    public bool    Running   => _att != null;
+    /// <summary>The last talk's step, and frames from it to Tidus's first move (null: not yet).</summary>
+    public long?   TalkStep  => _talk_step;
+    public long?   FirstMove => _first_move;
 
     private Frame?   _prev;
     private double?  _gap_cs;      // his last road position before a gap (map change, load): to still see a reset

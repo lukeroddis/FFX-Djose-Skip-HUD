@@ -16,9 +16,11 @@ public sealed class DjoseHudSettings : FhSettingProvider<DjoseHudModule> {
     public readonly FhSettingToggle show_closeups = new("show_closeups", true);   // the three zoomed-in boxes
     // marks on the ground in the game picture (test)
     public readonly FhSettingToggle show_ground = new("show_ground", true);
-    public readonly FhSettingToggle show_angle  = new("show_angle",  true);   // the angle off his heading, the Spin, where to stand
     // the session chart (centre left)
     public readonly FhSettingToggle show_stats = new("show_stats", true);
+    // turbo speed and dialogue lengths (centre left, under the chart)
+    public readonly FhSettingToggle show_turbo  = new("show_turbo",  true);
+    public readonly FhSettingToggle reset_turbo = new("reset_turbo", false);   // flipping it, either way, starts the numbers again
     // the log (bottom right)
     public readonly FhSettingToggle show_log  = new("show_log", true);
     public readonly FhSettingNumber log_lines = new("log_lines", 6, min: 2, max: 20, step: 1, integers_only: true);
@@ -28,6 +30,6 @@ public sealed class DjoseHudSettings : FhSettingProvider<DjoseHudModule> {
     public readonly FhSettingToggle show_debug = new("show_debug", false);
 
     protected override IEnumerable<FhSetting> get() {
-        return [show_bars, show_target, show_verdict, show_strip, show_trails, show_closeups, show_ground, show_angle, show_stats, show_log, log_lines, log_width, font_size, show_debug];
+        return [show_bars, show_target, show_verdict, show_strip, show_trails, show_closeups, show_ground, show_stats, show_turbo, reset_turbo, show_log, log_lines, log_width, font_size, show_debug];
     }
 }

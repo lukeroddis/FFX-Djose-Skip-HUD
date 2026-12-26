@@ -3,7 +3,7 @@
 An on-screen practice HUD for the Djose Skip in **Final Fantasy X HD Remaster** (PC). It shows, live and in the game
 picture, what each attempt did and why it worked or failed.
 
-It is a mod for the [Fahrenheit](https://github.com/fahrenheit-crew/fahrenheit) framework, built and tested on version 1.0.0.
+It is a mod for the [Fahrenheit](https://github.com/fahrenheit-crew/fahrenheit) framework, built and tested on version 1.1.0.
 
 > [!IMPORTANT]
 > **For practice only. Do not use it in runs.** The leaderboard rules allow only the FFX Speedrun Mod; anything else is
@@ -18,22 +18,12 @@ Status: in development, not released.
 | Title | Top centre | Always on while the mod is loaded, with the attempt number |
 | Frame bars | Bottom left | Tidus's Talk + Run + Hold against the Crusader's Pray + Spin + Stay, growing frame by frame, then the verdict and result |
 | Session chart | Centre left | A pie chart of this session's results: success, chocobo too fast, Clasko too fast, chocobo behind Clasko, Priest position, encounter, overstep. Resets before the trigger are not counted |
+| Turbo and dialogue (test) | Centre left | Your turbo's real speed as the game sees it, and how often the Crusader's 1-line and 2-line texts take each number of frames to clear |
 | Road strip | Right | The road from above with everyone on it, and zoomed-in boxes at the Crusader, at W3 and following Tidus |
 | Log | Bottom right | Every event with its frame number |
-| Road markers | On the ground | A dot at Tidus's centre, green marks where to stand beside the Crusader, and the green stand strip beside the Priest |
+| Road markers | On the ground | A dot at Tidus's centre, and a green outline of where to stand beside the Priest |
 
 Press **F7** in the game to turn each part on or off and to change the text size. The title cannot be turned off.
-
-### The stand marks
-
-The green marks beside the Crusader show where to touch him so that the final talk gives the Hold you need:
-
-- **On X-3 or X-2:** for the final talk on X-1. His step pushes you straight outward, so where you stand before it decides
-  your angle after it.
-- **On X-1:** one mark to stay on X-1, one to set up for X.
-- **On X:** to stay on X.
-
-Bright green is for the usual Talk in your text language; faint green is for a Talk one frame slower.
 
 ## It shows in recordings
 
@@ -56,7 +46,6 @@ The mod only reads the game's state and draws on the picture. It does not change
 
 ## Known limits
 
-- The stand marks cover the Crusader's left side only.
 - Timings are best known for Japanese text. Chinese and English have less data behind them.
 - The settings menu is in English for every game language.
 

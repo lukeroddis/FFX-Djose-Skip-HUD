@@ -4,6 +4,8 @@ using System.Numerics;
 using DjoseHud;
 
 var inv = CultureInfo.InvariantCulture;
+if (args[0] == "--turbo-test") { TurboTest.Run(); return; }   // made-up turbos and talks with known answers
+var turbo = new TurboMeter();   // the log has the talk button only, which reads 0 while a text is up
 Djose.Lang = args.Length > 1 && !args[1].StartsWith("--") ? args[1] : null;
 int attempt = 1;
 Detector? det = null;
@@ -60,13 +62,15 @@ foreach (var c in LastPerFrame()) {
     }
     // The log has no row for frames where nothing changed; the game (and the mod) still runs them: replay them as still.
     if (lastFrame is long lf && frame - lf > 1 && frame - lf < 600 && lastArgs is var (lt, lc, lr, lp, lch, lld, lb))
-        for (long g = lf + 1; g < frame; g++) { det!.Update(g, lt, lc, lr, lp, lch, lld, lb); Show(g); }
+        for (long g = lf + 1; g < frame; g++) { det!.Update(g, lt, lc, lr, lp, lch, lld, lb); Show(g); turbo.Step(g, lb != 0); }
     int btn = F("talk_btn") == "" ? 0 : int.Parse(F("talk_btn"), inv);
     det!.Update(frame, tid, crus, crot, prio, choco, lead, btn); Show(frame);
+    turbo.Step(frame, btn != 0);
     lastFrame = frame; lastArgs = (tid, crus, crot, prio, choco, lead, btn);
     attempt = det!.Number;
 }
 det!.Finish("log ended");
+if (turbo.Total is (long tf, long tn) && tn > 0) Console.WriteLine($"turbo {tf * TurboMeter.FRAME_MS / tn:F2} ms per press, {tn} presses");
 
 void Show(long f) {
     if (showAt != f || det!.Bars is not BarsState b) return;
