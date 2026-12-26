@@ -1,5 +1,18 @@
 # Djose Skip Practice HUD
 
+<p align="center">
+  <a href="https://github.com/lukeroddis/ffx-djose-skip/actions/workflows/build.yml"><img src="https://github.com/lukeroddis/ffx-djose-skip/actions/workflows/build.yml/badge.svg?branch=main" alt="Build and tests"></a>
+  <a href="https://github.com/fahrenheit-crew/fahrenheit"><img src="https://img.shields.io/badge/Fahrenheit-1.1.0-orange" alt="Fahrenheit 1.1.0"></a>
+  <a href="#installing"><img src="https://img.shields.io/badge/platform-Windows-blue" alt="Platform: Windows"></a>
+  <a href="https://obsproject.com"><img src="https://img.shields.io/badge/OBS_Studio-Compatible-purple" alt="OBS Studio: compatible"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/licence-MIT-blue" alt="Licence: MIT"></a>
+</p>
+
+<!-- These two only work once the repository is public: move them into the block above then.
+  <a href="https://github.com/lukeroddis/ffx-djose-skip/releases"><img src="https://img.shields.io/github/v/release/lukeroddis/ffx-djose-skip" alt="Latest release"></a>
+  <a href="https://github.com/lukeroddis/ffx-djose-skip/issues"><img src="https://img.shields.io/github/issues/lukeroddis/ffx-djose-skip" alt="Open issues"></a>
+-->
+
 A practice and learning tool for the Djose Skip in **Final Fantasy X HD Remaster** (PC). Live information is overlaid onto the game, to aid the runner in their understanding of the skip.
 
 It is a mod for the [Fahrenheit](https://github.com/fahrenheit-crew/fahrenheit) framework, built and tested on version 1.1.0.
