@@ -12,22 +12,11 @@ public sealed unsafe partial class DjoseHudModule {
     private readonly TurboMeter[] _turbo = [new(), new(), new(), new()];
     private readonly TalkMeter    _talks = new();
     private TurboStats _turbo_stats = new(null, 0, 0, [], [], [0, 0, 0]);
-    private bool?      _reset_seen;
     private bool       _talk_script_warned;
 
     private void turbo_break() { foreach (TurboMeter t in _turbo) t.Break(); }
 
     private void turbo_step(long step, int speed) {
-        bool flip = _settings.reset_turbo.get();
-        if (_reset_seen is bool was && was != flip) {
-            session_save(force: true);   // the old numbers keep their line; the new ones get their own
-            foreach (TurboMeter t in _turbo) t.Reset();
-            _talks.Reset(); _det.ResetSteps();
-            session_new();
-            _logger.Info("turbo and dialogue numbers cleared");
-        }
-        _reset_seen = flip;
-
         if (speed != 0) turbo_break();
         else {
             ushort held = FhUtil.get_at<ushort>(PAD_HELD);

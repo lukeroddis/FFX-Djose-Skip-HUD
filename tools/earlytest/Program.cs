@@ -56,7 +56,7 @@ unsafe class Program {
     // Where each widget is on the 1280 x 720 picture, and the setting that turns it on.  null: always on.
     static readonly (string name, string? setting, int x0, int y0, int x1, int y1)[] WIDGETS = [
         ("title", null, 400, 0, 850, 46), ("session chart", "show_stats", 0, 230, 420, 420), ("turbo", "show_turbo", 0, 230, 420, 470),
-        ("frame bars", "show_bars", 0, 480, 580, 720), ("log", "show_log", 860, 500, 1280, 720), ("road strip", "show_strip", 860, 0, 1280, 720)];
+        ("frame bars", "show_bars", 0, 370, 580, 720), ("log", "show_log", 860, 500, 1280, 720), ("road strip", "show_strip", 860, 0, 1280, 720)];
 
     /// <summary>Draws one widget at a time and none at all, and checks what the recorder sees: that widget, the title, nothing else.</summary>
     static void check_widgets(Action present) {

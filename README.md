@@ -59,8 +59,7 @@ A verbose log outputting details of events with their session frame number. This
 Session data is also appended to `logs/djosehud_sessions.csv` in the Fahrenheit folder, so information pertaining to success rate, turbo variance, language chosen, etc can be collated across multiple sessions.
 For logging of the number of frames for Talks, counts such as `26x27 27x3` mean Talk 26 came up 27 times and Talk 27 three times.
 
-To compare turbo settings, press **F7** and flip **Start these numbers again** after each change: the numbers so far keep
-their line and a new one starts. The last column is free for your own notes, for example which setting it was. Close the
+To compare turbo settings, close the game, change the setting and start the game again: each session gets its own line. The last column is free for your own notes, for example which setting it was. Close the
 spreadsheet while you play, or the mod cannot save to it.
 
 ### Customise Widgets

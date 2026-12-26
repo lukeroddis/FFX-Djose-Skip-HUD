@@ -36,12 +36,11 @@ public class TurboTests {
     }
 
     [Fact]
-    public void Breaks_keep_the_count_and_reset_clears_it() {
+    public void Breaks_keep_the_count() {
         TurboMeter m = Play(70); long n = m.Total.presses;
         m.Break(); Assert.Equal(n, m.Total.presses);
         m.Step(9000, true); m.Step(9000, false); m.Step(9500, true);   // the same step twice, then steps missing
         Assert.Equal(n, m.Total.presses);
-        m.Reset(); Assert.Equal((0, 0, 0, 0, 0), m.Total);
     }
 
     [Fact]
@@ -59,7 +58,6 @@ public class TurboTests {
         Assert.Equal((2, 2000L, 112L), closed[^1]);
         m.Step(3000, TalkText.OneLine, 2990); m.Step(3001, TalkText.None, 2990); m.Step(3002, TalkText.Closed, 2990);   // a reset during the text
         Assert.Equal(6, closed.Count);
-        m.Reset(); Assert.Empty(m.Lengths(1));
     }
 }
 

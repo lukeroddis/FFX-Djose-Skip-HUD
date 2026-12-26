@@ -42,7 +42,7 @@ internal sealed record BarsView(long Frames, string? Spot, Segment[] Tidus, Segm
     private const int GIVE_UP = 300;   // a talk this long ago that never reached the trigger: an overstep, or walked away
 
     /// <summary>Null: nothing to show.</summary>
-    public static BarsView? From(BarsState? state, bool show_target = true, bool show_verdict = true) {
+    public static BarsView? From(BarsState? state) {
         if (state is not BarsState s || (s.Run == null && s.Now - s.Talk > GIVE_UP)) return null;
 
         static long Up(long v, long? hi) => Math.Max(0, Math.Min(v, hi ?? long.MaxValue));
@@ -60,10 +60,10 @@ internal sealed record BarsView(long Frames, string? Spot, Segment[] Tidus, Segm
                            new(run, Col.TIDUS_RUN, $"Run {run}"), new(hold, Col.CHOCO, $"Hold {hold}")];
         Segment[] crusader = [new(Up(e, Djose.PRAY), Col.CRUS, $"Pray {Up(e, Djose.PRAY)}"), new(spin, Col.CRUS_SPIN, stay > 0 ? "" : $"Spin {spin}"),
                               new(stay, Col.CRUS_STAY, stay > 0 ? $"Spin {spin} + Stay {stay}" : "")];
-        (long, string)? target = show_target && s.Start + s.Run + need is long at ? (at, $"{s.Spot} needs Hold {need}") : null;
+        (long, string)? target = s.Start + s.Run + need is long at ? (at, $"{s.Spot} needs Hold {need}") : null;
 
         List<Line> verdict = [];
-        if (show_verdict && s.Hold is long held && e >= total) {
+        if (s.Hold is long held && e >= total) {
             verdict.Add(new($"Chocobo held {held} frames" + (need != null ? $" ({s.Spot} needs {need})" : ""), 17f, need == null ? Col.WHITE : held == need ? Col.GREEN : Col.RED));
             if (Djose.Result(s.Spot, held) is HoldResult r)
                 verdict.Add(r.Kind == Kind.Success ? new("Correct Hold", 19f, Col.GREEN) : new(char.ToUpper(r.Text[0]) + r.Text[1..], 19f, Col.RED));

@@ -58,7 +58,6 @@ internal sealed class TurboMeter {
     /// <summary>Everything so far, the run under way included.  Skips and misses are out of gaps.</summary>
     public (long frames, long presses, long skips, long misses, long gaps) Total => run() is var (f, n, s, m, g)
         ? (_frames + f, _presses + n, _skips + s, _misses + m, _gaps + g) : (_frames, _presses, _skips, _misses, _gaps);
-    public void Reset() { Array.Clear(_g); _frames = _presses = _skips = _misses = _gaps = 0; _last_press = _last_step = long.MinValue; _down = false; }
 }
 
 /// <summary>Which text the purple Crusader's talk is showing, read from where his script is.</summary>
@@ -99,5 +98,4 @@ internal sealed class TalkMeter {
     }
 
     public (int talk, int n)[] Lengths(int lines) => [.. _n[lines - 1].OrderBy(p => p.Key).Select(p => (p.Key + LEAD, p.Value))];
-    public void Reset() { _n[0].Clear(); _n[1].Clear(); }
 }

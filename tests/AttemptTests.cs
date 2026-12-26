@@ -286,8 +286,6 @@ public class AttemptTests {
         s.WalkTo(-2).Talk(); s.Wait(400);       // a double step
         s.WalkTo(-1).Talk();                    // too long after: he was let go on purpose
         Assert.Equal([1, 1, 1], s.Det.Steps);
-        s.Det.ResetSteps();
-        Assert.Equal([0, 0, 0], s.Det.Steps);
     }
 
     [Fact]

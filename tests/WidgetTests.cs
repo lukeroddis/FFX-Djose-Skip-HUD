@@ -56,13 +56,11 @@ public class WidgetTests {
     }
 
     [Fact]
-    public void Bars_settings_and_when_they_hide() {
+    public void Bars_when_they_hide() {
         Assert.Null(BarsView.From(null));
         Assert.Null(BarsView.From(Bars(301, 26, null)));       // never reached the trigger
         Assert.NotNull(BarsView.From(Bars(300, 26, null)));
         Assert.NotNull(BarsView.From(Bars(301)));
-        Assert.Null(BarsView.From(Bars(400, hold: 132), show_target: false)!.Target);
-        Assert.Empty(BarsView.From(Bars(400, hold: 132), show_verdict: false)!.Verdict);
         Segment talk = BarsView.From(Bars(60, 45, null, unknown: true, still: true))!.Tidus[0];
         Assert.Equal(("Talk ?", Col.TIDUS_DIM), (talk.Label, talk.Col));
     }

@@ -130,7 +130,7 @@ public sealed unsafe partial class DjoseHudModule : FhModule {
     private void on_post_update(UpdateLoopEventArgs args) {
         uint counter = FhUtil.get_at<uint>(Djose.FRAME_COUNTER);
         _gate.Update(EarlyDraw.Shown);
-        session_save(force: false);   // also in cutscenes and battles
+        session_save();   // also in cutscenes and battles
 
         int battle = FhUtil.get_at<byte>(Djose.BATTLE_STATE);
         if (battle != _last_battle) {
@@ -189,32 +189,27 @@ public sealed unsafe partial class DjoseHudModule : FhModule {
     // ---- the sessions file (sessions.cs) ----
     private const int SAVE_EVERY = 10;   // seconds
     private SessionFile? _sessions;
-    private DateTime _sess_start = DateTime.Now, _sess_saved = DateTime.MinValue;
+    private readonly DateTime _sess_start = DateTime.Now;
+    private DateTime _sess_saved = DateTime.MinValue;
     private int      _sess_attempts, _sess_attempt_seen;   // attempts with at least one talk (loading a save is not one)
-    private int[]    _sess_kinds = new int[Djose.KINDS.Length];   // the session chart's counts when this line began
     private long     _presses_seen;
     private string?  _sess_last;
     private bool     _sess_warned;
     private bool     _sess_result;   // a result just came in: save at once, the runner may quit now
     private Task     _sess_write = Task.CompletedTask;
 
-    private void session_new() {
-        _sess_start = DateTime.Now; _sess_attempts = _sess_attempt_seen = 0; _sess_last = null;
-        lock (_lock) _sess_kinds = [.. _kinds];
-    }
-
     /// <summary>
     ///     Saves this session's line if it changed: at most every 10 seconds, at once after a result, and off the game's
     ///     thread, so it cannot cause a hitch.  If the file is open in Excel it is tried again 10 seconds later.
     /// </summary>
-    private void session_save(bool force) {
+    private void session_save() {
         if (_sessions is not SessionFile file) return;
-        if (!force && !EarlyDraw.Shown) return;   // as the log: nothing new on disk while the HUD is not in the picture
+        if (!EarlyDraw.Shown) return;   // as the log: nothing new on disk while the HUD is not in the picture
         DateTime now = DateTime.Now;
-        if (!force && !_sess_result && ((now - _sess_saved).TotalSeconds < SAVE_EVERY || !_sess_write.IsCompleted)) return;
+        if (!_sess_result && ((now - _sess_saved).TotalSeconds < SAVE_EVERY || !_sess_write.IsCompleted)) return;
         _sess_result = false;
         TurboStats s; int[] kinds;
-        lock (_lock) { s = _turbo_stats; kinds = [.. _kinds.Select((k, i) => k - _sess_kinds[i])]; }
+        lock (_lock) { s = _turbo_stats; kinds = [.. _kinds]; }
         SessionRow row = new(_sess_start, now, VERSION, Djose.Lang ?? "", _sess_attempts, kinds, s.Ms, _presses_seen, s.SkipPct, s.MissPct, s.One, s.Two, s.Steps);
         string state = SessionFile.Line(row with { Updated = default });
         _sess_saved = now;

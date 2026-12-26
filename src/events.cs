@@ -116,7 +116,6 @@ internal sealed class Detector {
     private const int NEXT_TALK = 200;
     private readonly int[] _steps = new int[3];
     public int[] Steps => [.. _steps];
-    public void ResetSteps() => Array.Clear(_steps);
 
     private Vector2 _talk_pos;
     private long?   _bar_sig, _bar_move;

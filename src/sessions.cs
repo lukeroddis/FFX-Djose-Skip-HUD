@@ -6,16 +6,16 @@ using System.Text;
 
 namespace DjoseHud;
 
-/// <summary>One line of the sessions file: everything counted since the game started or the numbers were last cleared.</summary>
+/// <summary>One line of the sessions file: everything counted since the game started.</summary>
 internal sealed record SessionRow(DateTime Started, DateTime Updated, string Version, string Language, int Attempts, int[] Kinds,
                                   double? TurboMs, long Presses, double SkipPct, double MissPct, (int talk, int n)[] One, (int talk, int n)[] Two, int[] Steps) {
     public bool Empty => Kinds.Sum() == 0 && Steps.Sum() == 0 && One.Length == 0 && Two.Length == 0;
 }
 
 /// <summary>
-///     The sessions file (logs/djosehud_sessions.csv, opens in Excel or Google Sheets): one line per session, and a new
-///     line whenever the numbers are cleared in the F7 menu, so each turbo setting can have its own.  The current line is
-///     written again as it grows, because the game can close without warning.  Every other line is left exactly as it is,
+///     The sessions file (logs/djosehud_sessions.csv, opens in Excel or Google Sheets): one line per session, from
+///     starting the game to closing it.  The current line is written again as it grows, because the game can close
+///     without warning.  Every other line is left exactly as it is,
 ///     so notes typed into the last column stay.  No game access here: tools/replay tests it.
 /// </summary>
 internal sealed class SessionFile(string path) {

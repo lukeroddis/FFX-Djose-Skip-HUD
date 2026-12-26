@@ -54,7 +54,7 @@ public sealed unsafe partial class DjoseHudModule {
         if (st.show_turbo.get()) draw_turbo(dl, new(16f, left_y), k, TurboRow.From(turbo));
 
         // bottom left, near the dialogue and the characters' feet, a size up from the log
-        if (st.show_bars.get() && BarsView.From(bars, st.show_target.get(), st.show_verdict.get()) is BarsView view)
+        if (st.show_bars.get() && BarsView.From(bars) is BarsView view)
             draw_bars(dl, new(16f, display.Y - 16f), k * 1.25f, view);
 
         // bottom right, clear of the dialogue

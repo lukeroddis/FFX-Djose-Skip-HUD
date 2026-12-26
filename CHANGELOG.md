@@ -3,6 +3,12 @@
 The version shows in the HUD's title (so in recordings too), at the top of every log, in the sessions file and in
 Fahrenheit's mod list. The middle number goes up for new features, the last one for fixes. 1.0.0 will be the first release.
 
+## 0.3.5 (2026-12-26)
+
+- Fewer settings: the target line and verdict now always show with the Frame Widget, and the turbo numbers can no longer be
+  reset. To try another turbo setting, start a new session
+- Clearer names and shorter descriptions in the F7 menu
+
 ## 0.3.4 (2026-12-26)
 
 - An overstep is counted as soon as the Crusader reaches X+1 before you cross the trigger, not at the next reset
