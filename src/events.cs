@@ -32,7 +32,6 @@ internal sealed class Detector {
         public int     still;
         public long?   stance;
         public Vector2? near_tid;   // Tidus's last spot within 200 u of the Priest (before a reset teleports him)
-        public int[]?  pred;
         public long?   resumed;
         // the pincer: field frames when Clasko and the chocobo crossed the line through the Priest
         public readonly Dictionary<ushort, long>   cross = [];
@@ -65,15 +64,33 @@ internal sealed class Detector {
     private bool     _recorded;
     private long     _shift_total;
     private string?  _speedup_pre;
-    private int[]?   _pred;
 
     // battles
     private bool  _in_battle, _resume_pending;
     private long? _pre_battle_step, _back_step;
 
+    /// <summary>An attempt's result, as an index into Djose.KINDS (not raised for resets that say nothing).</summary>
+    public Action<int>? Result;
+
     public Detector(Action<long, string, EvKind> emit) { _emit = emit; }
 
-    static string Brief(string? t) => t == null ? "not logged" : t.Split(" (")[0];
+    // A talk is one line, written when its text closes and the length is known; anything else that happens first (a
+    // reset, a battle) writes it out as it stands.
+    private (long f, string t)? _talk_line;
+    private void Say(long step, string text, EvKind kind) { FlushTalk(null); _emit(step, text.Replace("on near", "near"), kind); }
+    private void FlushTalk(string? text) {
+        if (_talk_line is not (long f, string t)) return;
+        _talk_line = null;
+        _emit(f, (text == null ? t : $"{t}, {text}").Replace("on near", "near"), EvKind.Talk);
+    }
+
+    // The number goes up only when the attempt before it had a talk, so loading the save is not attempt 1.
+    private int _announced;
+    private void Announce(long step) {
+        if (_announced == Number) return;
+        _announced = Number;
+        Say(step, $"--- attempt {Number} ---", EvKind.Info);
+    }
 
     // ---- the frame bars (from the last talk until the next talk or reset) ----
     private long?   _bar_run, _bar_hold, _bar_script;
@@ -91,7 +108,11 @@ internal sealed class Detector {
     /// <summary>The text's closing frame comes from the script (TextClosed), not from the guess.</summary>
     public bool ExactText { get; set; }
     private long? _bar_text;   // Talk from the script: frames from the talk to the first frame Tidus can move
-    public void TextClosed(long talk_step, long talk) { if (talk_step == _talk_step) _bar_text = talk; }
+    public void TextClosed(int lines, long talk_step, long talk) {
+        if (talk_step != _talk_step) return;
+        _bar_text = talk;
+        FlushTalk(talk > TalkMeter.MAX_TALK ? $"text closed after {talk} frames" : $"{lines}-line text, Talk {talk}");
+    }
 
     // How many stops he walked on between two talks: none, one, two or more.  Only when the next talk came straight after
     // his prayer (180-195 frames later in the logs), so letting him walk on purpose does not count.
@@ -140,11 +161,11 @@ internal sealed class Detector {
             }
             Finish("reset");
             _last_step = step; _last_tid = tid;
-            Number++;
-            _emit(step, $"--- attempt {Number} ---", EvKind.Info);
+            if (_talk_s != null) Number++;
+            Announce(step);
             _recorded = false; _max_cs = null; _att = null;
             _bar_result = null;
-            _heading = null; _talk_step = null; _talk_s = null; _trig_step = null; _first_move = null; _speedup_pre = null; _pred = null;
+            _heading = null; _talk_step = null; _talk_s = null; _trig_step = null; _first_move = null; _speedup_pre = null;
             _prev = cur;
             return;
         }
@@ -172,16 +193,13 @@ internal sealed class Detector {
         if (moved && _trig_step is long ts && cs > -15 && cs < 15) {
             long   n    = step - ts;
             string spot = _talk_s is double s ? Djose.SpotName(s) : "?";
-            string known = Djose.Result(spot, (int)n) ?? "not logged yet";
-            if (_att != null && _att.enc_prayer) known = "released early - the encounter cut his prayer short";
-            else if (_att != null && _att.battle) known += " (battle in between: count approximate)";
-            string tail = "";
-            if (Djose.SUCCESS_N.TryGetValue(spot, out int tg)) {
-                long spin = _talk_step is long tk ? step - tk - Djose.PRAY - _stay : 0;
-                string dv = n == tg ? "" : $", {Math.Abs(n - tg)} too {(n > tg ? "long" : "short")}";
-                tail = $" (target {tg}{dv}; Spin {spin}, Stay {_stay})";
-            }
-            _emit(step, $"HOLD {n}{tail}: {known}", known.StartsWith("SUCCESS") ? EvKind.Good : EvKind.Bad);
+            string? known = Djose.Result(spot, (int)n);
+            bool right = known != null && known.StartsWith("SUCCESS"), cut = _att != null && _att.enc_prayer;
+            string txt = cut ? $"Hold {n}: cut short by the encounter" : $"Hold {n}: {HoldText(spot, n)}";
+            // a Spin under 1 cannot be: a battle upset the count, so leave it out
+            if (!cut && _talk_step is long tk && step - tk - Djose.PRAY - _stay >= 1) txt += $"  (Spin {step - tk - Djose.PRAY - _stay}, Stay {_stay})";
+            if (!cut && _att != null && _att.battle) txt += ", count approximate (battle in between)";
+            Say(step, txt, right && !cut ? EvKind.Good : EvKind.Bad);
             if (_att != null) { _att.n = n; _att.rel = step; }
             _bar_hold = n; _bar_script = _talk_step is long tk2 ? step - tk2 : null;
             _trig_step = null;
@@ -194,14 +212,15 @@ internal sealed class Detector {
             double hd  = Djose.Mod(90 - hd0 * 180 / Math.PI, 360);
             double off = Djose.Mod(hd - Djose.Bearing(tid.X - crus.X, tid.Y - crus.Y) + 540, 360) - 180;
             float  d   = Vector2.Distance(tid, crus);
-            string again = k_mv == 0 ? " (again)" : k_mv > 1 ? $" ({k_mv} points!)" : "";
-            _emit(p.step, $"talk on {Djose.SpotName(cs)}{again}  (you {d:F1} u, {Math.Abs(off):F0} deg {(off > 0 ? "left" : "right")})", EvKind.Talk);
+            string again = k_mv == 0 ? " (again)" : k_mv > 1 ? $" (moved {k_mv} stops)" : "";
+            Announce(p.step);
+            FlushTalk(null);
+            _talk_line = (p.step, $"Talk on {Djose.SpotName(cs)}{again}: {Math.Abs(off):F0}\u00b0 {(off > 0 ? "left" : "right")}, {d:F1} u away");
+            if (!ExactText) FlushTalk(null);   // no text length to wait for
             _stay = k_mv == 0 ? 1 : 0;
             if (k_mv is int st && _talk_step is long pt && p.step - pt <= NEXT_TALK) _steps[Math.Clamp(st, 0, 2)]++;
             _talk_step = p.step; _talk_s = cs; _first_move = null; _speedup_pre = null;
             string sp = Djose.SpotName(cs);
-            // the predicted script, used only for the outcome at the trigger (the "if final" line is gone: no time to read it)
-            _pred = Djose.RUN.ContainsKey(sp) ? Djose.PredictScript(sp, Djose.Road(tid).across - clat, off, k_mv == 0).sc : null;
             _bar_spot = sp; _bar_run = _bar_hold = _bar_script = null; _bar_result = null;
             _bar_sig = _bar_move = _bar_text = null; _talk_pos = tid;
         }
@@ -220,23 +239,15 @@ internal sealed class Detector {
         if (Djose.TrigSide(p.tid) < 0 && Djose.TrigSide(tid) >= 0 && _talk_step is long t1 && _att == null) {
             _trig_step = step;
             _att = new() { trig = step, trig_field = step - _shift_total, t2t = step - t1,
-                           spot = _talk_s is double s2 ? Djose.SpotName(s2) : "?", start = _first_move, pred = _pred };
+                           spot = _talk_s is double s2 ? Djose.SpotName(s2) : "?", start = _first_move };
             if (_speedup_pre != null) { _att.speedup = true; _att.speedup_before = true; }
-            string txt = "TRIGGER";
-            if (_first_move is long fm) { txt += $"  Talk {fm}, Run {step - t1 - fm}"; _bar_run = step - t1 - fm; }
-            if (Djose.Run(_att.spot) is int run && _first_move is long fm2 && step - t1 - fm2 != run)
-                txt += $" (usual Run from {_att.spot}: {run})";
-            if (_pred != null && Djose.SUCCESS_N.TryGetValue(_att.spot, out int tgt)) {
-                long t2t = step - t1;
-                if (_pred.Length == 1)
-                    txt += $"  ->  Hold {_pred[0] - t2t} (target {tgt}, if Spin {_pred[0] - Djose.PRAY - _stay}): {Brief(Djose.Result(_att.spot, (int)(_pred[0] - t2t)))}";
-                else {
-                    var ok = _pred.Where(sc => Brief(Djose.Result(_att.spot, (int)(sc - t2t))) == "SUCCESS").Select(sc => sc - Djose.PRAY - _stay).ToArray();
-                    txt += ok.Length > 0 ? $"  ->  works if his Spin is {string.Join("/", ok)}" : $"  ->  no Spin gives Hold {tgt}";
-                }
+            string txt = "Trigger";
+            if (_first_move is long fm) {
+                txt += $": Talk {fm}, Run {step - t1 - fm}"; _bar_run = step - t1 - fm;
+                if (Djose.Run(_att.spot) is int run && step - t1 - fm != run) txt += $" (usually {run} from {_att.spot})";
             }
             if (_att.speedup) txt += "  [speed-up on: counts not valid]";
-            _emit(step, txt, EvKind.Trigger);
+            Say(step, txt, EvKind.Trigger);
         }
 
         // Outcome.
@@ -246,7 +257,7 @@ internal sealed class Detector {
             Track(step, field, dp, choco, lead);
             if (_att == null) return;
             if (Djose.SegmentsCross(p.tid, tid, Djose.CUT_TRIG[0], Djose.CUT_TRIG[1])) {
-                if (field - _att.trig_field <= Djose.CUT_LATEST) Outcome(step, "SUCCESS - carried over the cutscene trigger", true);
+                if (field - _att.trig_field <= Djose.CUT_LATEST) Outcome(step, "SUCCESS", "SUCCESS", Djose.SUCCESS);
                 else Fail(step, tid);
             }
             else if (dp.X + dp.Y > 0 && dp.Length() > 120) { /* being carried: wait for the trigger crossing */ }
@@ -257,7 +268,7 @@ internal sealed class Detector {
                 _att.still = near && still ? _att.still + 1 : 0;
                 if (_att.still == Djose.STILL_FRAMES && _att.stance == null) {
                     _att.stance = step;
-                    _emit(step, $"at the Priest ({step - Djose.STILL_FRAMES - _att.trig} frames after the trigger)", EvKind.Info);
+                    Say(step, $"At the Priest {step - Djose.STILL_FRAMES - _att.trig} frames after the trigger", EvKind.Info);
                 }
             }
         }
@@ -278,7 +289,8 @@ internal sealed class Detector {
                 int g = (int)(a.cross[Djose.CHOCO] - a.cross[Djose.LEAD]);
                 a.gap = g;
                 string gv = Djose.GapVerdict(g)!;
-                _emit(step, $"pincer: {gv.Replace("pincer ", "")} (gap {g})", gv == "pincer timed right" ? EvKind.Good : EvKind.Bad);
+                // the numbers only: the Hold and the result say which way it failed, and this must not seem to disagree
+                Say(step, $"Pincer: chocobo {Math.Abs(g)} frames {(g < 0 ? "before" : "after")} Clasko (needs {Djose.GAP_OK.lo}-{Djose.GAP_OK.hi} after)", gv == "pincer timed right" ? EvKind.Good : EvKind.Bad);
             }
         }
 
@@ -294,8 +306,9 @@ internal sealed class Detector {
                 if (a.w3 != null) {
                     if (step - (a.resumed ?? -999) < 30) a.w3_battle = true;   // field only just came back from a battle
                     string wv = Djose.W3Verdict(a.w3)!;
-                    if (a.w3_battle) wv += " - but a battle ended just before W3, so this may be off";
-                    _emit(step, "W3: " + (a.w3 == "chocobo first" ? "chocobo first" : $"chocobo {a.w3} u behind") + $" -> {wv}",
+                    string need = string.Create(CultureInfo.InvariantCulture, $" (needs {Djose.W3_OK.lo:F1}-{Djose.W3_OK.hi:F1} behind)");
+                    Say(step, "W3: " + (a.w3 == "chocobo first" ? "chocobo there before Clasko" : $"chocobo {a.w3} u behind Clasko") + need
+                              + (a.w3_battle ? ", may be off: a battle had just ended" : ""),
                           wv.StartsWith("right") ? EvKind.Good : wv.StartsWith("borderline") ? EvKind.Warn : EvKind.Bad);
                 }
             }
@@ -318,12 +331,11 @@ internal sealed class Detector {
             double b    = Djose.Bearing(old.dx, old.dz);
             double dist = Math.Sqrt(old.dx * old.dx + old.dz * old.dz);
             a.bear = Math.Round(b, 1); a.dist = Math.Round(dist, 1);
-            string verdict = a.cross.TryGetValue(Djose.CHOCO, out long cf) && cf <= lead_ff
-                ? "n/a - the chocobo got there first and shoved Tidus"
-                : Djose.SpotProblem(b, dist) ?? "good";
-            string vs = verdict.Split(" - ")[0];
-            _emit(step, $"Priest spot: {vs.ToLowerInvariant()}" + (vs.Contains('(') ? "" : $" ({dist:F1} u)"),
-                  verdict == "good" ? EvKind.Good : verdict.StartsWith("on the edge") ? EvKind.Warn : EvKind.Bad);
+            bool   shoved = a.cross.TryGetValue(Djose.CHOCO, out long cf) && cf <= lead_ff;
+            string? wrong = Djose.SpotProblem(b, dist);
+            Say(step, shoved ? "Priest position: the chocobo got there first and shoved Tidus"
+                        : wrong == null ? $"Priest position: good ({dist:F1} u)" : $"Priest position: {wrong}",
+                  shoved ? EvKind.Bad : wrong == null ? EvKind.Good : wrong.StartsWith("on the edge") ? EvKind.Warn : EvKind.Bad);
         }
     }
 
@@ -334,16 +346,26 @@ internal sealed class Detector {
         if (_att != null) _att.trig += k;
     }
 
-    private void Outcome(long step, string text, bool good) {
+    /// <summary>"right", or how far off and what that does.</summary>
+    static string HoldText(string spot, long n) {
+        string? known = Djose.Result(spot, (int)n);
+        if (known != null && known.StartsWith("SUCCESS")) return "right" + known[7..];   // "SUCCESS (tentative)" -> "right (tentative)"
+        if (!Djose.SUCCESS_N.TryGetValue(spot, out int tg)) return $"{known ?? "no data"} on {spot}";
+        return $"{Math.Abs(n - tg)} too {(n > tg ? "long" : "short")} ({spot} needs {tg}), {known}";
+    }
+
+    /// <param name="text">the log's line</param>
+    /// <param name="brief">the short form for the bars</param>
+    /// <param name="kind">for the session chart; null: not counted</param>
+    private void Outcome(long step, string text, string brief, int? kind) {
         Attempt? a = _att; _att = null; _recorded = true;
-        if (a != null && a.speedup) text += a.speedup_before ? " [speed-up on: Talk, Run and Hold not valid]" : " [speed-up on: Hold not valid]";
-        // for the bars: "SUCCESS", or "FAIL: " and the reason up to its first bracket or semicolon
-        string brief = text.Split(" - ")[0];
-        int open = text.IndexOf(" (");
-        if (text.StartsWith("FAIL") && open >= 0) brief = "FAIL: " + text[(open + 2)..].Split(" (")[0].Split(";")[0].TrimEnd(')');
-        if (a != null && a.speedup) brief += " [speed-up]";
-        _bar_result = brief; _bar_good = good;
-        _emit(step, "RESULT: " + text, good ? EvKind.Good : EvKind.Bad);
+        if (a != null && a.speedup) {
+            text += a.speedup_before ? " [speed-up on: Talk, Run and Hold not valid]" : " [speed-up on: Hold not valid]";
+            brief += " [speed-up]";
+        }
+        _bar_result = brief; _bar_good = kind == Djose.SUCCESS;
+        Say(step, "RESULT: " + text, _bar_good ? EvKind.Good : EvKind.Bad);
+        if (kind is int kd) Result?.Invoke(kd);
     }
 
     private void Fail(long step, Vector2 tid) {
@@ -351,40 +373,41 @@ internal sealed class Detector {
         if (a.near_tid is Vector2 nt && Vector2.Distance(tid, Djose.PRIEST) > 200) tid = nt;
         float d = Vector2.Distance(tid, Djose.PRIEST);
         // Reason, most trusted first (live_logger._fail): an encounter in his prayer, the release count, W3, the pincer
-        // gap, the Priest stand, then where Tidus is held.
-        string why;
+        // gap, the Priest position, then where Tidus is held.
+        string why, more = ""; int kind;
         string  known = (a.n is long n ? Djose.Result(a.spot, (int)n) : null) ?? "";
         string? prob  = a.bear is double bb ? Djose.SpotProblem(bb, a.dist ?? 10) : null;
         bool    off   = prob != null && (a.gap ?? 0) > 0;
         string? gv    = Djose.GapVerdict(a.gap);
         string? w3v   = Djose.W3Verdict(a.w3);
-        string  tg    = Djose.SUCCESS_N.TryGetValue(a.spot, out int t) ? t.ToString() : "?";
-        if (a.enc_prayer)
-            why = "encounter during his prayer released him early -> chocobo too fast";
-        else if (a.battle_rel is int br && known.StartsWith("SUCCESS"))
-            why = $"chocobo too fast - a battle started {br} frames after his release, which shifts the race (Hold {a.n} from {a.spot} is otherwise right"
-                + (a.gap is int g0 ? $"; pincer gap {g0}" : "") + ")";
-        else if (known.Contains("too fast") || known.Contains("lined up behind")) {
-            why = $"{known} - Hold {a.n} from {a.spot} (target {tg})";
-            if (gv != null && gv.Contains("too fast") && !known.Contains(gv) && !known.Contains("lined up behind"))
-                why += $" (pincer gap {a.gap} said {gv}: they went round the Priest the other way)";
+        if (a.enc_prayer) {
+            why = "encounter during his prayer"; more = "it released him early, so the chocobo was too fast"; kind = Djose.ENCOUNTER;
         }
-        else if (w3v != null && w3v.Contains("too fast") && !a.w3_battle)
-            why = $"{w3v} - " + (a.w3 == "chocobo first" ? "the chocobo reached W3 first" : $"the chocobo was {a.w3} u behind Clasko at W3");
-        else if (gv != null && gv.Contains("too fast"))
-            why = $"{gv} - chocobo passed the Priest {a.gap} frames after Clasko";
-        else if (gv == "pincer timed right" && off)
-            why = prob!.Contains("AWAY")
-                ? $"stood too far out from the route {prob.Split(" - ")[0][12..]}: the chocobo pushed you away from Clasko; the pincer itself was timed right"
-                : $"slipped between Clasko and the chocobo? {prob.Split(" - ")[0].ToLowerInvariant()} (stand {Djose.BAND_TEXT}); the pincer itself was timed right";
-        else if (off)
-            why = $"out of position at the Priest? ({prob!.Split(" - ")[0].ToLowerInvariant()}; stand {Djose.BAND_TEXT})";
-        else if (gv == "pincer timed right" && known.StartsWith("SUCCESS"))
-            why = $"lost at the Priest: Hold {a.n} and pincer gap {a.gap} were right, but Tidus was pushed out of the pincer (ended {d:F0} u away)";
-        else
-            why = (d > 26 ? "Clasko too fast?" : "chocobo too fast?") + " judged from where Tidus is held";
-        if (a.battle) why += "; a battle came after the trigger";
-        Outcome(step, $"FAIL - stuck {d:F0} u from the Priest ({why})", false);
+        else if (a.battle_rel is int br && known.StartsWith("SUCCESS")) {
+            why = "chocobo too fast"; more = $"Hold {a.n} was right, but an encounter {br} frames after his release shifted the race"; kind = Djose.CHOCO_FAST;
+        }
+        else if (known.Contains("too fast")) {
+            why = known; kind = Djose.KindOf(known);
+            more = Djose.SUCCESS_N.TryGetValue(a.spot, out int t) ? $"Hold {a.n} was {Math.Abs(a.n!.Value - t)} too {(a.n > t ? "long" : "short")}" : $"Hold {a.n} from {a.spot}";
+        }
+        else if (w3v != null && w3v.Contains("too fast") && !a.w3_battle) {
+            why = w3v; kind = Djose.KindOf(w3v);
+            more = a.w3 == "chocobo first" ? "the chocobo reached W3 first" : $"the chocobo was {a.w3} u behind Clasko at W3";
+        }
+        else if (gv != null && gv.Contains("too fast")) {
+            why = gv; kind = Djose.KindOf(gv); more = $"the chocobo passed the Priest {Math.Abs(a.gap!.Value)} frames {(a.gap < 0 ? "before" : "after")} Clasko";
+        }
+        else if (off) {
+            why = "Priest position"; kind = Djose.PRIEST_POS; more = prob! + (gv == "pincer timed right" ? "; the pincer was timed right" : "");
+        }
+        else if (gv == "pincer timed right" && known.StartsWith("SUCCESS")) {
+            why = "Priest position"; kind = Djose.PRIEST_POS; more = $"Hold {a.n} and the pincer were right, but Tidus was pushed out of it";
+        }
+        else {
+            why = d > 26 ? "Clasko too fast?" : "chocobo too fast?"; kind = Djose.KindOf(why); more = "a guess from where Tidus ended up";
+        }
+        if (a.battle && !a.enc_prayer && a.battle_rel == null) more += "; there was an encounter after the trigger";
+        Outcome(step, $"FAIL, {why}: {more} (ended {d:F0} u from the Priest)", $"FAIL: {why}", kind);
     }
 
     /// <summary>Close the current attempt (reset or HUD unloaded).</summary>
@@ -394,15 +417,18 @@ internal sealed class Detector {
             else {
                 // a reset after the release usually means the Hold already showed the attempt was lost: say what it said
                 string? said = _att.n is long n ? Djose.Result(_att.spot, (int)n) : null;
-                Outcome(Now, $"no result ({why} before the pincer"
-                    + (said != null ? $"; Hold {_att.n} from {_att.spot} said {said.Split(" (")[0]}" : "") + ")", false);
+                int?    kind = said == null || said.StartsWith("SUCCESS") ? null : Djose.KindOf(said);
+                Outcome(Now, kind == null ? $"none, {why} before the pincer" + (said != null ? $" (Hold {_att.n} was right)" : "")
+                                          : $"FAIL, {said}: {why} before the pincer, Hold {_att.n}: {HoldText(_att.spot, _att.n!.Value).Split(',')[0]}",
+                        kind == null ? "no result" : $"FAIL: {said}", kind);
             }
         }
         else if (_talk_s is double s && !_recorded) {
             string sp   = Djose.SpotName(s);
             bool   over = _max_cs is double m && m > Djose.GRID0 + 2 * Djose.GRID_STEP - 0.4;
-            _emit(Now, over ? $"RESULT: overstep - he reached X+1 ({why}; last talk on {sp})"
-                            : $"RESULT: no trigger ({why}; last talk on {sp})", EvKind.Bad);
+            Say(Now, over ? $"RESULT: overstep, he reached X+1 (last talk on {sp})"
+                          : $"No trigger: {why} (last talk on {sp})", over ? EvKind.Bad : EvKind.Info);
+            if (over) Result?.Invoke(Djose.OVERSTEP);
             _recorded = true;
         }
     }
@@ -412,7 +438,7 @@ internal sealed class Detector {
         string word = value switch { 1 => "x2", 2 => "x4", _ => $"mode {value}" };
         if (_att != null && _att.rel == null && !_att.speedup) {
             _att.speedup = true;
-            _emit(Now, $"game speed {word}: this attempt's Hold count is not valid", EvKind.Warn);
+            Say(Now, $"Game speed {word}: this attempt's Hold count is not valid", EvKind.Warn);
         }
         else if (_talk_step != null && _att == null && _speedup_pre == null) {
             _speedup_pre = $"game speed {word} after the talk";
@@ -432,20 +458,20 @@ internal sealed class Detector {
                 long? since_rel = _att.n is long n ? p.step - _att.trig - n : null;
                 if (since_rel is long sr && sr >= 0 && sr <= 12) {
                     _att.battle_rel = (int)sr;
-                    where += $", only {sr} after his release - LIKELY RUINED"; kind = EvKind.Bad;
+                    where += $", only {sr} after his release: likely ruined"; kind = EvKind.Bad;
                 }
                 if (_trig_step != null) {
                     _att.enc_prayer = true;
-                    where += " - DURING HIS PRAYER: SKIP RUINED"; kind = EvKind.Bad;
+                    where += ", during his prayer: skip ruined"; kind = EvKind.Bad;
                 }
             }
             else if (_talk_step is long tk && p != null) {
                 long k = p.step - tk;
-                if (p.prio == 7 && k < 193) { where = $"{k} frames into his talk/prayer - SKIP LIKELY RUINED"; kind = EvKind.Bad; }
-                else where = $"Crusader free (last talk {k} frames ago)";
+                if (p.prio == 7 && k < 193) { where = $"{k} frames into his prayer: likely ruined"; kind = EvKind.Bad; }
+                else where = $"{k} frames after the last talk";
             }
             else where = "before the first talk";
-            _emit(Now, $"ENCOUNTER (formation {formation}): {where}", kind);
+            Say(Now, $"Encounter {where}", kind);
         }
         else if (state == 0 && _in_battle) {
             _in_battle = false;

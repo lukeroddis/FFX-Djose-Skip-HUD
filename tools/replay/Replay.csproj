@@ -11,5 +11,6 @@
     <Compile Include="../../src/djose.cs" />
     <Compile Include="../../src/events.cs" />
     <Compile Include="../../src/turbo.cs" />
+    <Compile Include="../../src/sessions.cs" />
   </ItemGroup>
 </Project>

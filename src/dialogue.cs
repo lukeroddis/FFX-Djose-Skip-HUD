@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: MIT
 
+using System.Threading.Tasks;
+
 namespace DjoseHud;
 
 /* The turbo and dialogue widget: reading the button and the Crusader's text from the game, and drawing the numbers.
@@ -12,27 +14,19 @@ public sealed unsafe partial class DjoseHudModule {
 
     private readonly TurboMeter[] _turbo = [new(), new(), new(), new()];
     private readonly TalkMeter    _talks = new();
-    private TurboStats _turbo_stats = new(null, [], [], [0, 0, 0]);
+    private TurboStats _turbo_stats = new(null, 0, 0, [], [], [0, 0, 0]);
     private bool?      _reset_seen;
     private bool       _talk_script_warned;
-
-    private void init_turbo() {
-        for (int i = 0; i < _turbo.Length; i++) {
-            int bit = 0x10 << i;
-            _turbo[i].RunDone = (ms, n) => _logger.Info($"turbo: {ms:F2} ms per press over {n} presses (button {bit:X2})");
-        }
-        _talks.TalkDone = (lines, talk) => _logger.Info($"f{_last_counter}  dialogue: {lines}-line text, Talk {talk}");
-        _talks.Closed   = _det.TextClosed;
-        _talks.Moved    = d => _logger.Info($"f{_last_counter}  dialogue: first move {d} frames after control came back");
-    }
 
     private void turbo_break() { foreach (TurboMeter t in _turbo) t.Break(); }
 
     private void turbo_step(long step) {
         bool flip = _settings.reset_turbo.get();
         if (_reset_seen is bool was && was != flip) {
+            session_save(force: true);   // the old numbers keep their line; the new ones get their own
             foreach (TurboMeter t in _turbo) t.Reset();
             _talks.Reset(); _det.ResetSteps();
+            session_new();
             _logger.Info("turbo and dialogue numbers cleared");
         }
         _reset_seen = flip;
@@ -44,13 +38,57 @@ public sealed unsafe partial class DjoseHudModule {
         }
         TalkText shown = read_talk_text();
         _det.ExactText = !_talk_script_warned;
-        _talks.Step(step, shown, _det.TalkStep, _det.FirstMove);
+        _talks.Step(step, shown, _det.TalkStep);
 
-        long f = 0, n = 0;
-        foreach (TurboMeter t in _turbo) { (long tf, long tn) = t.Total; f += tf; n += tn; }
-        TurboStats s = new(n > 0 ? f * TurboMeter.FRAME_MS / n : null, _talks.Lengths(1), _talks.Lengths(2), _det.Steps);
+        long f = 0, n = 0, skip = 0, miss = 0, gaps = 0;
+        foreach (TurboMeter t in _turbo) { var (tf, tn, ts, tm, tg) = t.Total; f += tf; n += tn; skip += ts; miss += tm; gaps += tg; }
+        TurboStats s = new(n > 0 ? f * TurboMeter.FRAME_MS / n : null, 100.0 * skip / Math.Max(1, gaps), 100.0 * miss / Math.Max(1, gaps), _talks.Lengths(1), _talks.Lengths(2), _det.Steps);
+        _presses_seen = n;
         lock (_lock) _turbo_stats = s;
     }
+
+    // ---- the sessions file (sessions.cs) ----
+    private const int SAVE_EVERY = 10;   // seconds
+    private SessionFile? _sessions;
+    private DateTime _sess_start = DateTime.Now, _sess_saved = DateTime.MinValue;
+    private int      _sess_attempts, _sess_attempt_seen;   // attempts with at least one talk (loading a save is not one)
+    private int[]    _sess_kinds = new int[Djose.KINDS.Length];   // the session chart's counts when this line began
+    private long     _presses_seen;
+    private string?  _sess_last;
+    private bool     _sess_warned;
+    private bool     _sess_result;   // a result just came in: save at once, the runner may quit now
+    private Task     _sess_write = Task.CompletedTask;
+
+    private void session_new() {
+        _sess_start = DateTime.Now; _sess_attempts = _sess_attempt_seen = 0; _sess_last = null;
+        lock (_lock) _sess_kinds = [.. _kinds];
+    }
+
+    /// <summary>
+    ///     Saves this session's line if it changed: at most every 10 seconds, at once after a result, off the game's thread, so it cannot cause a
+    ///     hitch.  If the file is open in Excel it is tried again 10 seconds later.
+    /// </summary>
+    private void session_save(bool force) {
+        if (_sessions is not SessionFile file) return;
+        DateTime now = DateTime.Now;
+        if (!force && !_sess_result && ((now - _sess_saved).TotalSeconds < SAVE_EVERY || !_sess_write.IsCompleted)) return;
+        _sess_result = false;
+        TurboStats s; int[] kinds;
+        lock (_lock) { s = _turbo_stats; kinds = [.. _kinds.Select((k, i) => k - _sess_kinds[i])]; }
+        SessionRow row = new(_sess_start, now, VERSION, Djose.Lang ?? "", _sess_attempts, kinds, s.Ms, _presses_seen, s.SkipPct, s.MissPct, s.One, s.Two, s.Steps);
+        string state = SessionFile.Line(row with { Updated = default });
+        _sess_saved = now;
+        if (row.Empty || state == _sess_last) return;
+        _sess_write = _sess_write.ContinueWith(_ => {
+            try { file.Write(row); _sess_last = state; _sess_warned = false; }
+            catch (Exception e) {
+                if (!_sess_warned) _logger.Warning($"sessions file not saved, trying again: {e.GetType().Name} (is it open in another program?)");
+                _sess_warned = true;
+            }
+        }, TaskScheduler.Default);
+    }
+
+    private static readonly string VERSION = typeof(DjoseHudModule).Assembly.GetName().Version?.ToString(3) ?? "?";
 
     /// <summary>
     ///     Which text his talk shows, from where his talk script stands: in the 1-line part, in the 2-line part, or past
@@ -83,7 +121,7 @@ public sealed unsafe partial class DjoseHudModule {
 
     /// <summary>The widget, its top left corner at <paramref name="at"/>.</summary>
     private static void draw_turbo(ImDrawListPtr dl, Vector2 at, float k, TurboStats s) {
-        float t = 16f * k, row = t * 1.4f, w = 374f * k, h = 4f * row + 16f * k, lx = at.X + 12f * k, vx = lx + 72f * k;
+        float t = 16f * k, row = t * 1.4f, w = 374f * k, h = 5f * row + 16f * k, lx = at.X + 12f * k, vx = lx + 72f * k;
         dl.AddRectFilled(at, at + new Vector2(w, h), BOX, 14f * k);
         dl.AddRect      (at, at + new Vector2(w, h), EDGE, 14f * k, 2f);
         float y = at.Y + 8f * k;
@@ -91,6 +129,15 @@ public sealed unsafe partial class DjoseHudModule {
         text(dl, new(lx, y), "Turbo", t, WHITE);
         text(dl, new(vx, y), s.Ms is not double ms ? "none seen yet"
             : ms < 67.0 ? "67 ms or faster" : $"{ms:F1} ms   ({1000.0 / ms:F1} presses/s)", t, s.Ms == null ? GREY : TIDUS);
+        y += row;
+        // each press: on time, a frame late (skipped beat), or after one the game never saw (missed)
+        text(dl, new(lx, y), "Beats", t, WHITE);
+        if (s.Ms == null) text(dl, new(vx, y), "none seen yet", t, GREY);
+        else {
+            string[] beats = [$"ok {100 - s.SkipPct - s.MissPct:F0}%", $"skip {s.SkipPct:F0}%", $"miss {s.MissPct:F1}%"];
+            float bx = vx;
+            foreach (string b in beats) { text(dl, new(bx, y), b, t, WHITE); bx += measure(b, t).X + 18f * k; }
+        }
         y += row;
         Lengths("1-line", s.One); y += row;
         Lengths("2-line", s.Two); y += row;

@@ -35,10 +35,11 @@ internal static class Djose {
     public static readonly Dictionary<string, int> RUN       = new() { ["X"] = 25, ["X-1"] = 26 };
     public static readonly Dictionary<string, int> SUCCESS_N = new() { ["X"] = 132, ["X-1"] = 136 };
 
-    // Release frames after the trigger, by spot (short forms of live_logger.RESULTS).
+    // Release frames after the trigger, by spot (short forms of live_logger.RESULTS).  X 133 and 134 were "chocobo lined
+    // up behind Clasko" until 2026-12-26: he is behind Clasko in the successes too, and the cure is the same, a shorter Hold.
     static readonly Dictionary<string, Dictionary<int, string>> RESULTS = new() {
         ["X"]   = new() { [130] = "chocobo too fast", [131] = "chocobo too fast", [132] = "SUCCESS",
-                          [133] = "chocobo lined up behind Clasko", [134] = "chocobo lined up behind Clasko", [135] = "Clasko too fast" },
+                          [133] = "Clasko too fast", [134] = "Clasko too fast", [135] = "Clasko too fast" },
         ["X-1"] = new() { [135] = "chocobo too fast", [136] = "SUCCESS", [137] = "Clasko too fast" },
         ["X-2"] = new() { [132] = "chocobo too fast", [133] = "untested", [134] = "probably Clasko too fast" },
     };
@@ -59,7 +60,6 @@ internal static class Djose {
     public static readonly (double lo, double hi) BAND_ALONG = (-5.0, 11.0);
     public const double BAND_EDGE = 0.5;
     public const string BAND_TEXT = "8-9 u right of the route, out to 12 u by 9 u past the Priest; 5 u before to 11 u past him";
-    public const double SIDE_E = 2.5, X_EDGE = 0.3, X1_ROAD = 25.05;
     public const int    START_BEST = 26;   // Japanese: Talk is 26 or 27
     static readonly Dictionary<string, int> START_BEST_LANG = new() { ["ch"] = 23 };
 
@@ -79,11 +79,11 @@ internal static class Djose {
         (double lo, double hi) = BandSide(Math.Clamp(along, BAND_ALONG.lo, BAND_ALONG.hi));
         double outside = Math.Max(Math.Max(BAND_ALONG.lo - along, along - BAND_ALONG.hi), Math.Max(lo - side, side - hi));
         if (outside <= 0) return null;
-        if (outside <= BAND_EDGE) return $"on the edge of the strip ({outside:F1} u outside; about 1 in 6 work from here)";
-        if (along < BAND_ALONG.lo) return $"TOO FAR BACK ({-along:F1} u behind the Priest, along the route)";
-        if (along > BAND_ALONG.hi) return $"TOO FAR AHEAD ({along:F1} u past the Priest, along the route)";
-        if (side < lo) return $"TOO CLOSE TO THE ROUTE ({side:F1} u, need {lo:F1}-{hi:F1}) - risk of slipping between them";
-        return $"TOO FAR OUT ({side:F1} u, need {lo:F1}-{hi:F1}) - the chocobo pushes you AWAY from Clasko";
+        if (outside <= BAND_EDGE) return $"on the edge ({outside:F1} u outside the strip, about 1 in 6 work)";
+        if (along < BAND_ALONG.lo) return $"too far back ({-along:F1} u behind the Priest)";
+        if (along > BAND_ALONG.hi) return $"too far ahead ({along:F1} u past the Priest)";
+        if (side < lo) return $"too close to the route ({side:F1} u, needs {lo:F1}-{hi:F1})";
+        return $"too far out ({side:F1} u, needs {lo:F1}-{hi:F1})";
     }
 
     public static string? GapVerdict(int? g) {
@@ -105,33 +105,6 @@ internal static class Djose {
         return "borderline (chocobo a little early)";
     }
 
-    static int PyRound(double x) => (int)Math.Round(x, MidpointRounding.ToEven);
-
-    static (int[]? sc, string why) PredictX(double angle, bool in_place) {
-        double a = Math.Abs(angle);
-        if (a >= 40) return (null, $"{a:F0} deg: wider than logged");
-        static int Turn(double x) => Math.Max(1, (int)Math.Floor(x / 6));
-        int sc   = PRAY + Turn(a) + (in_place ? 1 : 0);
-        int line = PyRound(a / 6) * 6;
-        int[] r  = line >= 12 && Math.Abs(a - line) < X_EDGE ? (a >= line ? [sc - 1, sc] : [sc, sc + 1]) : [sc];
-        return (r, $"{a:F0} deg" + (in_place ? " in place" : ""));
-    }
-
-    /// <summary>His talk script length (Pray + Spin + Stay) if this is the final talk, as live_logger.predict_script.</summary>
-    public static (int[]? sc, string why) PredictScript(string spot, double e_off, double angle, bool in_place) {
-        if (spot == "X") return PredictX(angle, in_place);
-        if (spot == "X-1") {
-            double a = Math.Abs(angle);
-            static int Spin(double x) => Math.Min(15, Math.Max(1, (int)Math.Floor(x / 6)));
-            int st = in_place ? 1 : 0;
-            int[] sc = new SortedSet<int> { PRAY + st + Spin(a - X_EDGE), PRAY + st + Spin(a + X_EDGE) }.ToArray();
-            return (sc, $"{a:F1} deg off his heading" + (in_place ? ", in place" : "") + " -> script " + string.Join(" or ", sc));
-        }
-        if (Math.Abs(e_off) < SIDE_E) return ([182, 183, 184, 185, 186], "front talk: 182-186 (mostly 182-183), not predictable");
-        return (null, "side-on away from X-1: script length not logged");
-    }
-
-
     static Djose() {
         HEAD = Vector2.Normalize(P1 - P0);
         PERP = new(HEAD.Y, -HEAD.X);
@@ -152,7 +125,7 @@ internal static class Djose {
 
     public static string SpotName(double s) {
         double k = Math.Round((s - GRID0) / GRID_STEP);   // banker's rounding, as Python's round()
-        if (Math.Abs(s - (GRID0 + k * GRID_STEP)) > 0.4 || k < -6 || k > 3) return $"s {s:F2}";
+        if (Math.Abs(s - (GRID0 + k * GRID_STEP)) > 0.4 || k < -6 || k > 3) return $"near X{(int)k - 1:+0;-0;+0}";   // off his usual stops
         return k == 1 ? "X" : $"X{(int)k - 1:+0;-0}";
     }
 
@@ -170,7 +143,9 @@ internal static class Djose {
     public static string? Result(string spot, int hold) {
         if (Lang != null && RESULTS_LANG.TryGetValue(Lang, out var l) && l.TryGetValue(spot, out var ls) && ls.TryGetValue(hold, out var r1))
             return r1;
-        return RESULTS.TryGetValue(spot, out var s) && s.TryGetValue(hold, out var r2) ? r2 : null;
+        if (RESULTS.TryGetValue(spot, out var s) && s.TryGetValue(hold, out var r2)) return r2;
+        // further off than the table: the same fail, only worse
+        return SUCCESS_N.TryGetValue(spot, out int tg) ? hold < tg ? "chocobo too fast" : "Clasko too fast" : null;
     }
 
     public static int? Run(string spot) {
@@ -195,26 +170,10 @@ internal static class Djose {
         return null;
     }
 
-    // ---- outcome kinds for the session chart (sim/map_plot.py kind(), plus oversteps and the mod's other endings) ----
-    public static readonly string[] KINDS = ["Success", "Chocobo too fast", "Clasko too fast", "Chocobo behind Clasko",
-                                             "Priest position", "Encounter", "Overstep", "Other"];
-
-    /// <summary>The kind of a RESULT text (without "RESULT: "); null = not counted (a reset before the trigger).</summary>
-    public static int? Kind(string r) {
-        if (r.StartsWith("SUCCESS"))                  return 0;
-        if (r.StartsWith("overstep"))                 return 6;
-        if (r.StartsWith("no trigger"))               return null;
-        if (r.StartsWith("no result")) {   // reset after the trigger: counted by what the Hold said, if it said a fail
-            int said = r.IndexOf(" said ");
-            if (said < 0 || r[(said + 6)..].StartsWith("SUCCESS")) return null;
-            r = r[(said + 6)..];
-        }
-        if (r.Contains("encounter during his prayer")) return 5;
-        if (r.Contains("slipped between") || r.Contains("too far") || r.Contains("pushed out of the pincer")
-            || r.Contains("out of position") || r.Contains("lost at the Priest")) return 4;
-        if (r.Contains("lined up behind Clasko"))     return 3;
-        if (r.Contains("Clasko too fast"))            return 2;
-        if (r.Contains("chocobo too fast"))           return 1;
-        return 7;
-    }
+    // ---- outcome kinds for the session chart ----
+    public static readonly string[] KINDS = ["Success", "Chocobo too fast", "Clasko too fast", "Priest position",
+                                             "Encounter", "Overstep", "Other"];
+    public const int SUCCESS = 0, CHOCO_FAST = 1, CLASKO_FAST = 2, PRIEST_POS = 3, ENCOUNTER = 4, OVERSTEP = 5, OTHER = 6;
+    public static int KindOf(string verdict) => verdict.Contains("Clasko too fast") ? CLASKO_FAST
+        : verdict.Contains("chocobo too fast") ? CHOCO_FAST : OTHER;
 }

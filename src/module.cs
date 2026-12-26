@@ -52,28 +52,32 @@ public sealed unsafe partial class DjoseHudModule : FhModule {
     private uint    _last_counter;
     private Vector2 _last_tid, _last_crus;
     private int     _last_battle = -1;
+    private string  _settings_logged = "";
 
     public DjoseHudModule() {
         _det      = new Detector(on_event);
         _settings = new DjoseHudSettings();   // must be made in the constructor (Fahrenheit rule)
-        init_turbo();
+        _det.Result   = kd => { lock (_lock) _kinds[kd]++; _sess_result = true; };
+        _talks.Closed = _det.TextClosed;
     }
 
     public override bool init(FhModContext mod_context, FileStream global_state_file) {
         Djose.Lang = Djose.ReadLanguage();
-        _logger.Info($"Djose HUD loaded; game text language: {Djose.Lang ?? "unknown"}");
+        // the first lines of every problem report: versions, language, settings
+        _logger.Info($"Djose HUD {VERSION} loaded; Fahrenheit {typeof(FhModule).Assembly.GetName().Version?.ToString(3)}; game text language: {Djose.Lang ?? "unknown"}");
+        _sessions = new SessionFile(Path.GetFullPath(Path.Join(Path.GetDirectoryName(typeof(FhModule).Assembly.Location), "..", "logs", "djosehud_sessions.csv")));
         return FhApi.Events.Common.GameLoop.PostUpdate.subscribe(on_post_update);
     }
 
     private void on_event(long step, string text, EvKind kind) {
         // logged by the game's frame counter, as live_logger.py numbers frames (step = counter + extra steps)
         long f = step - _extra_steps;
-        _logger.Info($"f{f}  attempt {_det.Number}  {text}");
+        _logger.Info(text.StartsWith("---") ? text : $"f{f}  attempt {_det.Number}  {text}");
         lock (_lock) {
             _log.Add((f, text, kind));
             if (_log.Count > LOG_KEEP) _log.RemoveAt(0);
             _attempt = _det.Number;
-            if (text.StartsWith("RESULT: ") && Djose.Kind(text[8..]) is int kd) _kinds[kd]++;
+            if (kind == EvKind.Talk && _attempt != _sess_attempt_seen) { _sess_attempt_seen = _attempt; _sess_attempts++; }
         }
     }
 
@@ -123,6 +127,7 @@ public sealed unsafe partial class DjoseHudModule : FhModule {
 
     private void on_post_update(UpdateLoopEventArgs args) {
         uint counter = FhUtil.get_at<uint>(Djose.FRAME_COUNTER);
+        session_save(force: false);   // also in cutscenes and battles
 
         int battle = FhUtil.get_at<byte>(Djose.BATTLE_STATE);
         if (battle != _last_battle) {
@@ -147,13 +152,14 @@ public sealed unsafe partial class DjoseHudModule : FhModule {
                 // With the PC Booster's speed-up on, the game runs 2 or 4 steps per count: expected, not worth a line.
                 if (FhUtil.get_at<byte>(Djose.GAME_SPEED) != 0) return;
                 _extra_steps++;
-                _logger.Info($"f{counter}  extra game step (the main loop ran again with movement, no new frame count)");
+                _logger.Info($"f{counter}  the game ran an extra step on this frame (counted)");
             }
             else if (d > 1 && d < 1000) {
                 _missed++;
-                _logger.Info($"f{counter}  frame counter jumped by {d}");
+                if (_settings.show_debug.get()) _logger.Info($"f{counter}  frame counter jumped by {d}");   // loads and menus, mostly
             }
         }
+        if (_settings_logged != _settings.Describe()) { _settings_logged = _settings.Describe(); _logger.Info($"settings: {_settings_logged}"); }
         _have_last    = true;
         _last_counter = counter;
         _last_tid     = tid;
@@ -395,7 +401,7 @@ public sealed unsafe partial class DjoseHudModule : FhModule {
     }
 
     // ---- the session chart: every result since the game started, by kind ----
-    private static readonly uint[] KIND_COL = [GREEN, CHOCO, 0xFF9A9AFF /* light red, Clasko */, 0xFF439FFF /* orange */, PRIEST_COL, 0xFFFF8C5B /* blue, encounter */, 0xFFA0A0A0, 0xFF606060];
+    private static readonly uint[] KIND_COL = [GREEN, CHOCO, 0xFF9A9AFF /* light red, Clasko */, PRIEST_COL, 0xFFFF8C5B /* blue, encounter */, 0xFFA0A0A0, 0xFF606060];
 
     /// <summary>The session chart, its left edge at <paramref name="at"/>.X and centred on <paramref name="at"/>.Y.</summary>
     /// <returns>The chart's bottom edge.</returns>
@@ -430,7 +436,7 @@ public sealed unsafe partial class DjoseHudModule : FhModule {
         for (int i = 0; i < kinds.Length; i++) {
             if (kinds[i] == 0) continue;
             dl.AddRectFilled(new(lx, ly + 3f * k), new(lx + 11f * k, ly + 14f * k), KIND_COL[i], 2f);
-            text(dl, new(lx + 17f * k, ly), $"{Djose.KINDS[i]}  {kinds[i]}  ({100.0 * kinds[i] / total:F0}%)", t, WHITE);
+            text(dl, new(lx + 17f * k, ly), $"{Djose.KINDS[i]} {kinds[i]} ({100.0 * kinds[i] / total:F0}%)", t, WHITE);
             ly += row;
         }
         return at.Y + h;
@@ -498,10 +504,9 @@ public sealed unsafe partial class DjoseHudModule : FhModule {
             string held = $"Chocobo held {hold} frames" + (tg is int t3 ? $" ({P.Spot} needs {t3})" : "");
             rows.Add((held, t_mid, tg == null ? WHITE : hold == tg ? GREEN : RED));
             string? v = Djose.Result(P.Spot, (int)hold);
-            if (v == null && tg is int t4) v = hold < t4 ? "chocobo too fast" : "Clasko too fast";
             if (v != null) {
                 bool ok = v.StartsWith("SUCCESS");
-                rows.Add((ok ? "SUCCESS" : char.ToUpper(v[0]) + v[1..], 19f * k, ok ? GREEN : RED));
+                rows.Add((ok ? "Hold is right" : char.ToUpper(v[0]) + v[1..], 19f * k, ok ? GREEN : RED));
             }
             if (P.Result != null)   // the attempt's actual result (the Hold can be right and it still fail at the Priest)
                 rows.Add(("Result: " + P.Result, t_mid, P.ResultGood ? GREEN : RED));
@@ -567,7 +572,7 @@ public sealed unsafe partial class DjoseHudModule : FhModule {
         foreach ((string t, float size, uint col) in lines) { text(dl, new(at.X + 12f * k, ry), t, size, col); ry += size * 1.3f; }
     }
 
-    private static string title_text(int attempt) => $"DJOSE SKIP PRACTICE HUD   attempt {attempt}";
+    private static string title_text(int attempt) => $"DJOSE SKIP PRACTICE HUD  v{VERSION}   attempt {attempt}";
 
     /// <summary>The title box, top centre.</summary>
     private static void draw_title(ImDrawListPtr dl, Vector2 display, float k, string title) {

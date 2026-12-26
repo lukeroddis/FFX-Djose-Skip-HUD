@@ -29,6 +29,14 @@ public sealed class DjoseHudSettings : FhSettingProvider<DjoseHudModule> {
     public readonly FhSettingNumber font_size  = new("font_size", 18, min: 12, max: 32, step: 1, integers_only: true);
     public readonly FhSettingToggle show_debug = new("show_debug", false);
 
+    /// <summary>What is switched on, for the log.</summary>
+    public string Describe() {
+        (string name, FhSettingToggle t)[] all = [("bars", show_bars), ("target", show_target), ("verdict", show_verdict), ("strip", show_strip),
+            ("trails", show_trails), ("close-ups", show_closeups), ("ground", show_ground), ("chart", show_stats), ("turbo", show_turbo), ("log", show_log), ("debug", show_debug)];
+        string off = string.Join(" ", all.Where(a => !a.t.get()).Select(a => a.name));
+        return $"size {font_size.get()}, log {log_lines.get()} lines at {log_width.get()}%, off: {(off == "" ? "nothing" : off)}";
+    }
+
     protected override IEnumerable<FhSetting> get() {
         return [show_bars, show_target, show_verdict, show_strip, show_trails, show_closeups, show_ground, show_stats, show_turbo, reset_turbo, show_log, log_lines, log_width, font_size, show_debug];
     }

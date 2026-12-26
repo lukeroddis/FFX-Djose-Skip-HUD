@@ -64,11 +64,11 @@ unsafe class Program {
                 : new FhSettingNumber(f.Name, f.Name == "log_lines" ? 6 : f.Name == "log_width" ? 30 : 18, min: 1, max: 100, step: 1, integers_only: true));
         void Set(string n, object? v) => (tm.GetField(n, ANY) ?? throw new MissingFieldException(n)).SetValue(m, v);
         Set("_settings", st); Set("_lock", new System.Threading.Lock()); Set("_on_map", true); Set("_attempt", 7); Set("_frame", 5210u);
-        Set("_kinds", new[] { 5, 3, 2, 1, 2, 1, 1, 0 });
-        Set("_bars", new BarsState(5000, 5200, 26, 26, 136, 188, 0, "X-1", "SUCCESS (Hold 136 on X-1)", true, false, false));
-        Set("_log", new List<(long f, string t, EvKind k)> { (5000, "talk on X-1  (you 7.0 u, 44 deg left)", EvKind.Talk),
-            (5052, "trigger crossed: Talk 26, Run 26, a deliberately long line to see the wrapping at work", EvKind.Trigger), (5188, "HOLD 136: right", EvKind.Good) });
-        Set("_turbo_stats", new TurboStats(70.44, [(26, 5), (27, 32), (28, 4)], [(39, 11), (40, 26), (41, 1)], [40, 33, 6]));
+        Set("_kinds", new[] { 5, 3, 3, 2, 1, 1, 0 });
+        Set("_bars", new BarsState(5000, 5200, 26, 26, 136, 188, 0, "X-1", "SUCCESS", true, false, false));
+        Set("_log", new List<(long f, string t, EvKind k)> { (5000, "Talk on X-1: 44\u00b0 left, 7.0 u away, 1-line text, Talk 26", EvKind.Talk),
+            (5052, "Trigger: Talk 26, Run 26, a deliberately long line to see the wrapping at work", EvKind.Trigger), (5188, "Hold 136: right  (Spin 7, Stay 0)", EvKind.Good) });
+        Set("_turbo_stats", new TurboStats(74.35, 21.6, 0.9, [(26, 5), (27, 32), (28, 4)], [(39, 11), (40, 26), (41, 1)], [40, 33, 6]));
         Type ts = tm.GetNestedType("Snap", ANY)!, tc = tm.GetNestedType("Closeup", ANY)!;
         var snaps = (System.Collections.IList)Activator.CreateInstance(typeof(List<>).MakeGenericType(ts))!;
         for (int i = 0; i < 40; i++) snaps.Add(Activator.CreateInstance(ts, new Vector2(-90 + i, 20 + 2 * i), new Vector2(-96.6f, -32.1f), 1.2f,

@@ -12,13 +12,14 @@ Detector? det = null;
 long? showAt = null;   // --bars: show the bars 100 frames after each talk
 bool bars = args.Contains("--bars");
 det = new Detector((step, text, kind) => {
-    Console.WriteLine($"f{step}  attempt {attempt}  {text}");
-    if (text.StartsWith("RESULT: ")) Console.WriteLine($"      kind: {(Djose.Kind(text[8..]) is int kd ? Djose.KINDS[kd] : "(not counted)")}");
-    if (bars && text.StartsWith("talk on")) showAt = step + 100;
+    Console.WriteLine($"f{step}  attempt {det?.Number ?? 1}  {text}");
+    if (bars && text.StartsWith("Talk on")) showAt = step + 100;
     // --bars: what the frame bars show once the result is in
     if (bars && text.StartsWith("RESULT") && det!.Bars is BarsState b)
         Console.WriteLine($"      bars: talk +{b.Now - b.Talk}  Talk {b.Start}  Run {b.Run}  Hold {b.Hold}  script {b.Script}  Stay {b.Stay}  spot {b.Spot}  result {b.Result}");
 });
+
+det.Result = kd => Console.WriteLine($"      kind: {Djose.KINDS[kd]}");
 
 var lines = File.ReadLines(args[0]).GetEnumerator();
 lines.MoveNext();
@@ -71,7 +72,8 @@ foreach (var c in LastPerFrame()) {
 }
 det!.Finish("log ended");
 Console.WriteLine($"steps {string.Join(" ", det!.Steps)}");
-if (turbo.Total is (long tf, long tn) && tn > 0) Console.WriteLine($"turbo {tf * TurboMeter.FRAME_MS / tn:F2} ms per press, {tn} presses");
+var (tf, tn, ts, tm, tg) = turbo.Total;
+if (tn > 0) Console.WriteLine($"turbo {tf * TurboMeter.FRAME_MS / tn:F2} ms per press, {tn} presses, skipped {100.0 * ts / tg:F1}%, missed {100.0 * tm / tg:F1}%");
 
 void Show(long f) {
     if (showAt != f || det!.Bars is not BarsState b) return;

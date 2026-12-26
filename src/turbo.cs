@@ -11,6 +11,10 @@ namespace DjoseHud;
 ///
 ///     The game looks at the button once a frame and needs it up on the frame before, so it never sees more than a press
 ///     every 2 frames (66.7 ms): any turbo at that speed or faster looks the same.
+///
+///     Each press is on time (2 frames after the last), skipped a beat (3 frames: the turbo is a little slower than every
+///     2 frames, so it slips a frame now and then) or came after a missed one (4 frames: a press fell between two looks
+///     and the game never saw it).  Skips follow from the speed; misses mean an uneven turbo.
 /// </summary>
 internal sealed class TurboMeter {
     public  const double FRAME_MS  = 1001.0 / 30.0;
@@ -20,22 +24,20 @@ internal sealed class TurboMeter {
     private bool _down;
     private long _last_step = long.MinValue, _last_press = long.MinValue;
     private readonly int[] _g = new int[MAX_GAP + 1];   // gaps in the run so far, by length in frames
-    private long _frames, _presses;                     // finished runs
+    private long _frames, _presses, _skips, _misses, _gaps;   // finished runs
 
-    /// <summary>A finished run of turbo: milliseconds per press, and how many presses.</summary>
-    public Action<double, long>? RunDone;
-
-    private (long frames, long n)? run() {
+    private (long frames, long n, long skips, long misses, long gaps)? run() {
         int gaps = _g[2] + _g[3] + _g[4];
         if (gaps < MIN_GAPS) return null;
         long f = 2L * _g[2] + 3L * _g[3] + 4L * _g[4];
         // at a press every 2 frames, a gap of 4 is a press the game missed: two periods, not one long one
         long n = gaps + (_g[2] > _g[3] ? _g[4] : 0);
-        return (double)f / n <= MAX_MEAN ? (f, n) : null;
+        long miss = n - gaps;   // for a turbo nearer to every 3 frames a gap of 4 is a skip too
+        return (double)f / n <= MAX_MEAN ? (f, n, _g[3] + _g[4] - miss, miss, gaps) : null;
     }
 
     public void Break() {
-        if (run() is (long f, long n)) { _frames += f; _presses += n; RunDone?.Invoke(f * FRAME_MS / n, n); }
+        (_frames, _presses, _skips, _misses, _gaps) = Total;
         Array.Clear(_g);
         _last_press = long.MinValue; _last_step = long.MinValue; _down = false;
     }
@@ -53,16 +55,18 @@ internal sealed class TurboMeter {
         _down = down; _last_step = step;
     }
 
-    public (long frames, long presses) Total => run() is (long f, long n) ? (_frames + f, _presses + n) : (_frames, _presses);
-    public void Reset() { Array.Clear(_g); _frames = _presses = 0; _last_press = _last_step = long.MinValue; _down = false; }
+    /// <summary>Everything so far, the run under way included.  Skips and misses are out of gaps.</summary>
+    public (long frames, long presses, long skips, long misses, long gaps) Total => run() is var (f, n, s, m, g)
+        ? (_frames + f, _presses + n, _skips + s, _misses + m, _gaps + g) : (_frames, _presses, _skips, _misses, _gaps);
+    public void Reset() { Array.Clear(_g); _frames = _presses = _skips = _misses = _gaps = 0; _last_press = _last_step = long.MinValue; _down = false; }
 }
 
 /// <summary>Which text the purple Crusader's talk is showing, read from where his script is.</summary>
 internal enum TalkText { None, OneLine, TwoLine, Closed }
 
-/// <summary>What the widget draws: ms per press (null: no turbo seen yet) and how often each Talk length came up, and
+/// <summary>What the widget draws: ms per press (null: no turbo seen yet), skipped and missed beats in percent, how often each Talk length came up, and
 /// how often the Crusader walked on none, one, or two or more stops between talks.</summary>
-internal readonly record struct TurboStats(double? Ms, (int talk, int n)[] One, (int talk, int n)[] Two, int[] Steps);
+internal readonly record struct TurboStats(double? Ms, double SkipPct, double MissPct, (int talk, int n)[] One, (int talk, int n)[] Two, int[] Steps);
 
 /// <summary>
 ///     Talk lengths by text.  Talk is counted as everywhere else in the HUD: from the talk to the first frame Tidus can
@@ -70,41 +74,28 @@ internal readonly record struct TurboStats(double? Ms, (int talk, int n)[] One, 
 ///     2026-12-24 and 26: 2 frames in 13 of 14 talks where he moved off, 3 in the other).
 /// </summary>
 internal sealed class TalkMeter {
-    private const int MAX_TALK = 60;    // longer: the item talk (two texts), or nobody was pressing
+    public const int MAX_TALK = 60;    // longer: the item talk (two texts), or nobody was pressing
 
     private readonly Dictionary<int, int>[] _n = [[], []];   // frames from the talk to control coming back -> count
     private TalkText _text = TalkText.None;
-    private long?    _closed, _closed_talk;
 
     public const int LEAD = 2;
-    /// <summary>A talk's text closed: which text (1 or 2 lines) and Talk.</summary>
-    public Action<int, int>? TalkDone;
-    /// <summary>Any talk's text closed, however long it took: the talk's frame and Talk.</summary>
-    public Action<long, long>? Closed;
-    /// <summary>Tidus moved off: frames from control coming back to his first move.</summary>
-    public Action<long>? Moved;
+    /// <summary>A talk's text closed, however long it took: which text (1 or 2 lines), the talk's frame, and Talk.</summary>
+    public Action<int, long, long>? Closed;
 
     /// <param name="talk">the frame of the last talk (null: none)</param>
-    /// <param name="first_move">frames from that talk to Tidus's first move (null: not yet)</param>
-    public void Step(long step, TalkText text, long? talk, long? first_move) {
+    public void Step(long step, TalkText text, long? talk) {
         if (text is TalkText.OneLine or TalkText.TwoLine) _text = text;
         else if (text == TalkText.Closed && _text != TalkText.None) {
             int which = _text == TalkText.OneLine ? 0 : 1;
             _text = TalkText.None;
-            if (talk is long tc && step > tc) Closed?.Invoke(tc, step - tc + LEAD);
+            if (talk is long tc && step > tc) Closed?.Invoke(which + 1, tc, step - tc + LEAD);
             if (talk is long t && step - t is > 0 and <= MAX_TALK) {
                 int c = (int)(step - t);
                 _n[which][c] = _n[which].GetValueOrDefault(c) + 1;
-                _closed = c; _closed_talk = t;
-                TalkDone?.Invoke(which + 1, c + LEAD);
             }
         }
         else if (text == TalkText.None) _text = TalkText.None;   // his talk ended some other way (a reset)
-
-        if (_closed is long cl && _closed_talk == talk && first_move is long fm) {
-            long d = fm - cl; _closed = null;
-            if (d is >= 0 and <= 10) Moved?.Invoke(d);
-        }
     }
 
     public (int talk, int n)[] Lengths(int lines) => [.. _n[lines - 1].OrderBy(p => p.Key).Select(p => (p.Key + LEAD, p.Value))];

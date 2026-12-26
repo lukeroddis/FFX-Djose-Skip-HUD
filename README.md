@@ -17,8 +17,8 @@ Status: in development, not released.
 |---|---|---|
 | Title | Top centre | Always on while the mod is loaded, with the attempt number |
 | Frame bars | Bottom left | Tidus's Talk + Run + Hold against the Crusader's Pray + Spin + Stay, growing frame by frame, then the verdict and result |
-| Session chart | Centre left | A pie chart of this session's results: success, chocobo too fast, Clasko too fast, chocobo behind Clasko, Priest position, encounter, overstep. Resets before the trigger are not counted |
-| Turbo and dialogue (test) | Centre left | Your turbo's real speed as the game sees it, and how often the Crusader's 1-line and 2-line texts take each number of frames to clear, and how many stops he walks on between talks (2+ is a double step) |
+| Session chart | Centre left | A pie chart of this session's results: success, chocobo too fast, Clasko too fast, Priest position, encounter, overstep. Resets before the trigger are not counted |
+| Turbo and dialogue (test) | Centre left | Your turbo's real speed as the game sees it, its beats (see below), how often the Crusader's 1-line and 2-line texts take each number of frames to clear, and how many stops he walks on between talks (2+ is a double step) |
 | Road strip | Right | The road from above with everyone on it, and zoomed-in boxes at the Crusader, at W3 and following Tidus |
 | Log | Bottom right | Every event with its frame number |
 | Road markers | On the ground | A dot at Tidus's centre, and a green outline of where to stand beside the Priest |
@@ -42,7 +42,31 @@ This makes the HUD hard to hide by accident. It is not proof against someone edi
 
 To remove it, delete the `djosehud` folder and its line in `loadorder`.
 
-The mod only reads the game's state and draws on the picture. It does not change the game or your save files.
+The mod only reads the game's state, draws on the picture and writes its own logs. It does not change the game or your save files.
+
+## Reading the turbo beats
+
+The game looks at the button once per frame, so the fastest press it can see is one every 2 frames (66.7 ms).
+
+- **ok**: the press came 2 frames after the last one, on time.
+- **skip**: it came a frame late. Every turbo slower than 66.7 ms has to do this now and then; the slower it is, the more it skips (about 5% at 68.4 ms, 11% at 70.4 ms, 22% at 74 ms).
+- **miss**: the game never saw a press, so the gap was 4 frames. This happens when the turbo is as fast as the game can see or faster, or uneven.
+
+## Your sessions in a spreadsheet
+
+The mod collects its numbers in `logs/djosehud_sessions.csv` in the Fahrenheit folder, which opens in Excel or Google Sheets.
+It has one line per session: results, mod version, real turbo speed, skipped and missed presses, dialogue lengths, and how often the Crusader stepped 0, 1 or 2+ stops.
+Counts such as `26x27 27x3` mean Talk 26 came up 27 times and Talk 27 three times.
+
+To compare turbo settings, press **F7** and flip **Start these numbers again** after each change: the numbers so far keep
+their line and a new one starts. The last column is free for your own notes, for example which setting it was. Close the
+spreadsheet while you play, or the mod cannot save to it.
+
+## Reporting a problem
+
+Every time the game starts, Fahrenheit makes a new folder in `logs`, named after the date and time. Zip the folder from the
+session with the problem and send that. It holds everything the on-screen log showed (`DjoseHud.DjoseHudModule.log`), your
+HUD settings, and Fahrenheit's own messages. Say roughly when it happened and what you expected to see.
 
 ## Known limits
 

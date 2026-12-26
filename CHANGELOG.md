@@ -1,0 +1,22 @@
+# Changelog
+
+The version shows in the HUD's title (so in recordings too), at the top of every log, in the sessions file and in
+Fahrenheit's mod list. The middle number goes up for new features, the last one for fixes. 1.0.0 will be the first release.
+
+## 0.3.0 (2026-12-26)
+
+- Turbo widget: a Beats line with the share of presses on time, skipped (a frame late) and missed by the game
+- Sessions file: columns for skipped and missed presses. A file from an older version is brought over, notes included
+- The version shows in the title
+
+## 0.2.0 (2026-12-26)
+
+- Sessions file, `logs/djosehud_sessions.csv`: one line per session, or per turbo setting
+- Clearer log: one line per talk, "SUCCESS" only for the final result, no test output
+- "Chocobo lined up behind Clasko" (Hold 133 and 134 from X) now counts as "Clasko too fast"
+- Loading a save no longer counts as an attempt
+
+## 0.1.0 (2026-12-24 to 26)
+
+- First version: frame bars, session chart, road strip with close-ups, log, road markers, turbo and dialogue widget
+- Drawn early, so that it shows in OBS recordings with the default settings
