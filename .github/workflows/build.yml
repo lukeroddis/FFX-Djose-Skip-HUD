@@ -31,3 +31,6 @@ jobs:
       # Publish is implicit as part of build
     - name: Build
       run: dotnet build -c ${{ env.BUILD_CONFIGURATION }}
+
+    - name: Test
+      run: dotnet test --no-build -c ${{ env.BUILD_CONFIGURATION }}

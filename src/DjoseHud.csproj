@@ -1,18 +1,3 @@
-﻿<!--
-Welcome to an example mod project file for Fahrenheit!
-
-This file describes your mod and configures certain build-time
-properties thereof. It is also used as input to create your mod's
-"manifest", which Fahrenheit requires to load it.
-
-A 'project' consists of a number of MSBuild 'properties' in 'groups'.
-See https://learn.microsoft.com/en-us/visualstudio/msbuild/msbuild-properties?view=visualstudio.
--->
-
-<!--
-Make sure you read:
-- https://github.com/fahrenheit-crew/fahrenheit/wiki/Manifests#manifests-for-code-mods.
--->
 <Project Sdk="Fahrenheit.Sdk/1.1.0">
     <PropertyGroup>
         <AssemblyName>djosehud</AssemblyName>
@@ -20,7 +5,7 @@ Make sure you read:
         <Product>Djose Skip HUD (test)</Product>
         <Description>Practice HUD for the FFX Djose Skip. For practice only, not for runs.</Description>
         <!-- shown in the title, the log and the sessions file; raise it with every build that goes out, and add to CHANGELOG.md -->
-        <Version>0.3.2</Version>
+        <Version>0.3.4</Version>
         <Authors>Luke</Authors>
         <RepositoryType>git</RepositoryType>
         <RepositoryUrl>https://github.com/lukeroddis/ffx-djose-skip</RepositoryUrl>
@@ -33,10 +18,3 @@ Make sure you read:
         <None Include="lang/**/*.json" CopyToPublishDirectory="PreserveNewest" />
     </ItemGroup>
 </Project>
-
-<!--
-For a list of further properties, see:
-https://learn.microsoft.com/en-us/visualstudio/msbuild/common-msbuild-project-properties?view=visualstudio.
-
-If you have any questions, don't hesitate to contact us or file an issue!
--->

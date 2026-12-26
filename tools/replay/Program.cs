@@ -1,13 +1,11 @@
-// usage: dotnet run -- path/to/live_XXXX.csv [language]
+// usage: dotnet run -- path/to/session.csv [language] [--bars]
 using System.Globalization;
 using System.Numerics;
 using DjoseHud;
 
 var inv = CultureInfo.InvariantCulture;
-if (args[0] == "--turbo-test") { TurboTest.Run(); return; }   // made-up turbos and talks with known answers
 var turbo = new TurboMeter();   // the log has the talk button only, which reads 0 while a text is up
 Djose.Lang = args.Length > 1 && !args[1].StartsWith("--") ? args[1] : null;
-int attempt = 1;
 Detector? det = null;
 long? showAt = null;   // --bars: show the bars 100 frames after each talk
 bool bars = args.Contains("--bars");
@@ -19,7 +17,7 @@ det = new Detector((step, text, kind) => {
         Console.WriteLine($"      bars: talk +{b.Now - b.Talk}  Talk {b.Start}  Run {b.Run}  Hold {b.Hold}  script {b.Script}  Stay {b.Stay}  spot {b.Spot}  result {b.Result}");
 });
 
-det.Result = kd => Console.WriteLine($"      kind: {Djose.KINDS[kd]}");
+det.Result = kd => Console.WriteLine($"      kind: {Djose.KINDS[(int)kd]}");
 
 var lines = File.ReadLines(args[0]).GetEnumerator();
 lines.MoveNext();
@@ -44,7 +42,7 @@ foreach (var c in LastPerFrame()) {
     long frame = long.Parse(F("frame"), inv);
     int battle = F("battle") == "" ? 0 : int.Parse(F("battle"), inv);
     if (battle != lastBattle) {
-        if (lastBattle != -1) det!.Battle(battle, F("formation") == "" ? 0 : int.Parse(F("formation"), inv));
+        if (lastBattle != -1) det!.Battle(battle);
         lastBattle = battle;
     }
     if (battle != 0) { lastFrame = null; continue; }
@@ -68,7 +66,6 @@ foreach (var c in LastPerFrame()) {
     det!.Update(frame, tid, crus, crot, prio, choco, lead, btn); Show(frame);
     turbo.Step(frame, btn != 0);
     lastFrame = frame; lastArgs = (tid, crus, crot, prio, choco, lead, btn);
-    attempt = det!.Number;
 }
 det!.Finish("log ended");
 Console.WriteLine($"steps {string.Join(" ", det!.Steps)}");

@@ -2,16 +2,20 @@
 
 namespace DjoseHud;
 
-/* Djose Highroad numbers, ported from sim/live_logger.py (same names where possible).
+/// <summary>How an attempt ended, in the order of the session chart.  The Hold, W3 and the pincer are judged with it too.</summary>
+internal enum Kind { Success, ChocoFast, ClaskoFast, PriestPosition, Encounter, Overstep, Other }
+
+/// <summary>What a Hold gives: the kind, and the words for it.</summary>
+internal readonly record struct HoldResult(Kind Kind, string Text);
+
+/* The Djose Highroad's places and timings, and what they mean for an attempt.  No game access here.
  * Positions are (x, z) on the ground; the game's y is height and points down. */
 internal static class Djose {
     // ---- game memory (module offsets) ----
     public const nint   ACTORS_COUNT     = 0x1FC44E0; // int
     public const nint   FRAME_COUNTER    = 0x88FBAC;  // uint, +1 per game logic frame
     public const nint   BATTLE_STATE     = 0xD2A8E0;  // byte, 0 on the field
-    public const nint   BATTLE_FORMATION = 0xD2A8EC;  // ushort
     public const nint   GAME_SPEED       = 0x8E82B4;  // byte, 0 normal, 1 = x2, 2 = x4 (PC Booster)
-    public const nint   ENC_ON           = 0x8421D8;  // byte, 1 encounters on
     public const ushort TIDUS_ID         = 0x0001;
     public const ushort CRUSADER_ID      = 0x2082;    // the purple Crusader
     public const int    CRUSADER_WORKER  = 10;        // script worker w0A
@@ -21,6 +25,7 @@ internal static class Djose {
     public static readonly Vector2 HEAD, PERP, X_SPOT;
 
     public const double GRID0 = 0.297, GRID_STEP = 1.667;   // his frame grid near X: X-1 = 0.30, X = 1.96
+    public const double OVERSTEP_AT = GRID0 + 2 * GRID_STEP - 0.4;   // on his road from X: he is at X+1
 
     public static readonly Vector2[] TRIG     = [new(-102.64f, 19.8441f), new(-21.8076f, 24.017f)];   // chocobo-spawn trigger
     public static readonly Vector2[] CUT_TRIG = [new(508.754f, 840.871f), new(581.755f, 764.817f)];   // end-of-Highroad cutscene
@@ -35,22 +40,23 @@ internal static class Djose {
     public static readonly Dictionary<string, int> RUN       = new() { ["X"] = 25, ["X-1"] = 26 };
     public static readonly Dictionary<string, int> SUCCESS_N = new() { ["X"] = 132, ["X-1"] = 136 };
 
-    // Release frames after the trigger, by spot (short forms of live_logger.RESULTS).  X 133 and 134 were "chocobo lined
-    // up behind Clasko" until 2026-12-26: he is behind Clasko in the successes too, and the cure is the same, a shorter Hold.
-    static readonly Dictionary<string, Dictionary<int, string>> RESULTS = new() {
-        ["X"]   = new() { [130] = "chocobo too fast", [131] = "chocobo too fast", [132] = "SUCCESS",
-                          [133] = "Clasko too fast", [134] = "Clasko too fast", [135] = "Clasko too fast" },
-        ["X-1"] = new() { [135] = "chocobo too fast", [136] = "SUCCESS", [137] = "Clasko too fast" },
-        ["X-2"] = new() { [132] = "chocobo too fast", [133] = "untested", [134] = "probably Clasko too fast" },
+    // What each Hold gives, by spot.  133 and 134 from X count as Clasko too fast: the chocobo lines up behind him, and the
+    // cure is the same, a shorter Hold.
+    static readonly HoldResult RIGHT = new(Kind.Success, "right"), CHOCO_FAST = new(Kind.ChocoFast, "chocobo too fast"),
+                               CLASKO_FAST = new(Kind.ClaskoFast, "Clasko too fast"), UNTESTED = new(Kind.Other, "untested");
+    static readonly Dictionary<string, Dictionary<int, HoldResult>> RESULTS = new() {
+        ["X"]   = new() { [130] = CHOCO_FAST, [131] = CHOCO_FAST, [132] = RIGHT, [133] = CLASKO_FAST, [134] = CLASKO_FAST, [135] = CLASKO_FAST },
+        ["X-1"] = new() { [135] = CHOCO_FAST, [136] = RIGHT, [137] = CLASKO_FAST },
+        ["X-2"] = new() { [132] = CHOCO_FAST, [133] = UNTESTED, [134] = new(Kind.ClaskoFast, "probably Clasko too fast") },
     };
-    static readonly Dictionary<string, Dictionary<string, Dictionary<int, string>>> RESULTS_LANG = new() {
-        ["ch"] = new() { ["X"] = new() { [130] = "untested", [131] = "SUCCESS (tentative)", [132] = "SUCCESS" } },
+    static readonly Dictionary<string, Dictionary<string, Dictionary<int, HoldResult>>> RESULTS_LANG = new() {
+        ["ch"] = new() { ["X"] = new() { [130] = UNTESTED, [131] = new(Kind.Success, "right (tentative)"), [132] = RIGHT } },
     };
     static readonly Dictionary<string, Dictionary<string, int>> RUN_LANG = new() { ["ch"] = new() { ["X"] = 26 } };
 
     public static string? Lang;   // the game's text language, from GameSetting.ini
 
-    // ---- step 2: the pincer, W3, the Priest stand, the "if final" prediction ----
+    // ---- the pincer, W3 and where to stand at the Priest ----
     public const ushort CHOCO = 0x5033, LEAD = 0x20E5, ELMA = 0x20E4;   // chocobo, Clasko, Elma
     public static readonly Vector2 W3 = new(212.109f, 506.889f); // where Clasko's and the chocobo's routes join
     public static readonly (double lo, double hi) W3_OK  = (12.0, 14.2);
@@ -59,13 +65,8 @@ internal static class Djose {
     public const double ROUTE_BEARING = 55.6;
     public static readonly (double lo, double hi) BAND_ALONG = (-5.0, 11.0);
     public const double BAND_EDGE = 0.5;
-    public const string BAND_TEXT = "8-9 u right of the route, out to 12 u by 9 u past the Priest; 5 u before to 11 u past him";
-    public const int    START_BEST = 26;   // Japanese: Talk is 26 or 27
-    static readonly Dictionary<string, int> START_BEST_LANG = new() { ["ch"] = 23 };
-
-    public static int StartBest() => Lang != null && START_BEST_LANG.TryGetValue(Lang, out int s) ? s : START_BEST;
-
-    static (double lo, double hi) BandSide(double along) => (7.8 + 0.06 * along, Math.Max(9.3 + 0.15 * along, 9.2 + 0.31 * along));
+    /// <summary>The working strip beside the Priest: how far to the side of the route, by how far along it.</summary>
+    public static (double lo, double hi) BandSide(double along) => (7.8 + 0.06 * along, Math.Max(9.3 + 0.15 * along, 9.2 + 0.31 * along));
 
     public static (double side, double along) BandCoords(double b, double d) {
         double r = b * Math.PI / 180, a = ROUTE_BEARING * Math.PI / 180;
@@ -74,36 +75,30 @@ internal static class Djose {
     }
 
     /// <summary>What is wrong with standing at bearing b, d u from the Priest; null if inside the working strip.</summary>
-    public static string? SpotProblem(double b, double d) {
+    public static (string text, bool edge)? SpotProblem(double b, double d) {
         (double side, double along) = BandCoords(b, d);
         (double lo, double hi) = BandSide(Math.Clamp(along, BAND_ALONG.lo, BAND_ALONG.hi));
         double outside = Math.Max(Math.Max(BAND_ALONG.lo - along, along - BAND_ALONG.hi), Math.Max(lo - side, side - hi));
         if (outside <= 0) return null;
-        if (outside <= BAND_EDGE) return $"on the edge ({outside:F1} u outside the strip, about 1 in 6 work)";
-        if (along < BAND_ALONG.lo) return $"too far back ({-along:F1} u behind the Priest)";
-        if (along > BAND_ALONG.hi) return $"too far ahead ({along:F1} u past the Priest)";
-        if (side < lo) return $"too close to the route ({side:F1} u, needs {lo:F1}-{hi:F1})";
-        return $"too far out ({side:F1} u, needs {lo:F1}-{hi:F1})";
+        if (outside <= BAND_EDGE) return ($"on the edge ({outside:F1} u outside the strip, about 1 in 6 work)", true);
+        if (along < BAND_ALONG.lo) return ($"too far back ({-along:F1} u behind the Priest)", false);
+        if (along > BAND_ALONG.hi) return ($"too far ahead ({along:F1} u past the Priest)", false);
+        if (side < lo) return ($"too close to the route ({side:F1} u, needs {lo:F1}-{hi:F1})", false);
+        return ($"too far out ({side:F1} u, needs {lo:F1}-{hi:F1})", false);
     }
 
-    public static string? GapVerdict(int? g) {
-        if (g is not int v) return null;
-        if (v >= GAP_OK.lo && v <= GAP_OK.hi) return "pincer timed right";
-        if (v >= GAP_OK.hi + 2) return "Clasko too fast";
-        if (v <= GAP_OK.lo - 3) return "chocobo too fast";
-        return "just outside the logged success gap";
-    }
+    /// <summary>The pincer, from how many frames after Clasko the chocobo passes the Priest.  Other: just outside the working gap.</summary>
+    public static Kind? GapVerdict(int? gap) => gap switch {
+        null                                         => null,
+        int g when g >= GAP_OK.lo && g <= GAP_OK.hi => Kind.Success,
+        int g when g >= GAP_OK.hi + 2                => Kind.ClaskoFast,
+        int g when g <= GAP_OK.lo - 3                => Kind.ChocoFast,
+        _                                            => Kind.Other,
+    };
 
-    /// <summary>W3 reading: "chocobo first", or the chocobo's distance behind Clasko when he passed W3.</summary>
-    public static string? W3Verdict(string? w) {
-        if (w == null) return null;
-        if (w == "chocobo first") return "chocobo too fast";
-        double v = double.Parse(w, CultureInfo.InvariantCulture);
-        if (v < W3_OK.lo - 1) return "chocobo too fast";
-        if (v > W3_OK.hi) return "Clasko too fast";
-        if (v >= W3_OK.lo) return "right";
-        return "borderline (chocobo a little early)";
-    }
+    /// <summary>W3, from the chocobo's distance behind Clasko when he passes it.  Other: borderline, a little early.</summary>
+    public static Kind W3Verdict(double behind) =>
+        behind < W3_OK.lo - 1 ? Kind.ChocoFast : behind > W3_OK.hi ? Kind.ClaskoFast : behind >= W3_OK.lo ? Kind.Success : Kind.Other;
 
     static Djose() {
         HEAD = Vector2.Normalize(P1 - P0);
@@ -140,23 +135,26 @@ internal static class Djose {
         return (S(a, b, p) < 0) != (S(a, b, q) < 0) && (S(p, q, a) < 0) != (S(p, q, b) < 0);
     }
 
-    public static string? Result(string spot, int hold) {
-        if (Lang != null && RESULTS_LANG.TryGetValue(Lang, out var l) && l.TryGetValue(spot, out var ls) && ls.TryGetValue(hold, out var r1))
+    /// <summary>What this Hold gives from this spot; null if nothing is known about the spot.</summary>
+    public static HoldResult? Result(string spot, long hold) {
+        int n = (int)hold;
+        if (Lang != null && RESULTS_LANG.TryGetValue(Lang, out var l) && l.TryGetValue(spot, out var ls) && ls.TryGetValue(n, out var r1))
             return r1;
-        if (RESULTS.TryGetValue(spot, out var s) && s.TryGetValue(hold, out var r2)) return r2;
+        if (RESULTS.TryGetValue(spot, out var s) && s.TryGetValue(n, out var r2)) return r2;
         // further off than the table: the same fail, only worse
-        return SUCCESS_N.TryGetValue(spot, out int tg) ? hold < tg ? "chocobo too fast" : "Clasko too fast" : null;
+        return SUCCESS_N.TryGetValue(spot, out int target) ? n < target ? CHOCO_FAST : CLASKO_FAST : null;
     }
 
+    /// <summary>The usual Run from this spot; null if not known.</summary>
     public static int? Run(string spot) {
         if (Lang != null && RUN_LANG.TryGetValue(Lang, out var l) && l.TryGetValue(spot, out int r)) return r;
         return RUN.TryGetValue(spot, out int r2) ? r2 : null;
     }
 
-    /// <summary>The language code from the game's settings (e.g. "jp"), as live_logger.game_language().</summary>
-    public static string? ReadLanguage() {
+    /// <summary>The language code from the game's settings (e.g. "jp"); null if it cannot be read.</summary>
+    public static string? ReadLanguage(string? path = null) {
         try {
-            string path = Path.Join(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
+            path ??= Path.Join(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
                                     "SQUARE ENIX", "FINAL FANTASY X&X-2 HD Remaster", "GameSetting.ini");
             foreach (string line in File.ReadLines(path)) {
                 int eq = line.IndexOf('=');
@@ -170,10 +168,11 @@ internal static class Djose {
         return null;
     }
 
-    // ---- outcome kinds for the session chart ----
+    /// <summary>The kinds' names in the session chart, in the order of Kind.</summary>
     public static readonly string[] KINDS = ["Success", "Chocobo too fast", "Clasko too fast", "Priest position",
                                              "Encounter", "Overstep", "Other"];
-    public const int SUCCESS = 0, CHOCO_FAST = 1, CLASKO_FAST = 2, PRIEST_POS = 3, ENCOUNTER = 4, OVERSTEP = 5, OTHER = 6;
-    public static int KindOf(string verdict) => verdict.Contains("Clasko too fast") ? CLASKO_FAST
-        : verdict.Contains("chocobo too fast") ? CHOCO_FAST : OTHER;
+
+    public static bool TooFast(Kind? k) => k is Kind.ChocoFast or Kind.ClaskoFast;
+    /// <summary>"chocobo too fast" or "Clasko too fast", for a line of text.</summary>
+    public static string TooFastText(Kind k) => (k == Kind.ChocoFast ? CHOCO_FAST : CLASKO_FAST).Text;
 }

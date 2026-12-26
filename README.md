@@ -93,13 +93,24 @@ HUD settings, and Fahrenheit's own messages. Say roughly when it happened and wh
 Needs the .NET 11 SDK. Close the game before copying a new build over the old one.
 
 ```
-dotnet build -c Debug ./Fahrenheit.Mods.Template.slnx
+dotnet build -c Debug
 ```
 
 The mod ends up in `artifacts/deploy/dbg/mods/djosehud`.
 
-`tools/earlytest` runs the HUD's drawing in a small window without the game, and checks it is in the picture at the point
-where OBS copies it.
+## Testing
+
+```
+dotnet test
+```
+
+These tests in `tests` need neither the game nor Windows. They play made-up attempts with every outcome, and check the turbo
+and dialogue numbers, the files the mod writes and what each widget shows. GitHub runs them on every push.
+
+`tools/earlytest` draws the real HUD in a small window without the game (Windows, with the 32-bit .NET 11 runtime). It checks
+that each widget is in the picture at the point where OBS copies it, and that the title is there with everything switched off.
+
+Reading the game's memory can only be checked in the game: play an attempt and compare the log with what happened.
 
 ## Licence
 

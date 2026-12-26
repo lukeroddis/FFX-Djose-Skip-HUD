@@ -19,7 +19,7 @@ public sealed class DjoseHudSettings : FhSettingProvider<DjoseHudModule> {
     public readonly FhSettingToggle show_strip  = new("show_strip",  true);
     public readonly FhSettingToggle show_trails = new("show_trails", true);   // the racers' last 40 frames
     public readonly FhSettingToggle show_closeups = new("show_closeups", true);   // the three zoomed-in boxes
-    // marks on the ground in the game picture (test)
+    // marks on the ground in the game picture
     public readonly FhSettingToggle show_ground = new("show_ground", true);
     // the session chart (centre left)
     public readonly FhSettingToggle show_stats = new("show_stats", true);
@@ -30,7 +30,7 @@ public sealed class DjoseHudSettings : FhSettingProvider<DjoseHudModule> {
     public readonly FhSettingToggle show_log  = new("show_log", true);
     public readonly FhSettingNumber log_lines = new("log_lines", 6, min: 2, max: 20, step: 1, integers_only: true);
     public readonly FhSettingNumber log_width = new("log_width", 30, min: 15, max: 60, step: 5, integers_only: true);   // % of the screen
-    // both
+    // the whole HUD
     public readonly FhSettingNumber font_size  = new("font_size", 18, min: 12, max: 32, step: 1, integers_only: true);
     public readonly FhSettingToggle show_debug = new("show_debug", false);
 

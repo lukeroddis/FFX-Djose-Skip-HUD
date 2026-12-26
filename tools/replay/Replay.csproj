@@ -1,4 +1,4 @@
-<!-- Replays a sim/live_logger.py log through the mod's detection (djose.cs, events.cs), outside the game. -->
+<!-- Runs a recorded practice session (a CSV of positions, one row per frame) through the mod's detection, outside the game. -->
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>Exe</OutputType>
@@ -11,7 +11,5 @@
     <Compile Include="../../src/djose.cs" />
     <Compile Include="../../src/events.cs" />
     <Compile Include="../../src/turbo.cs" />
-    <Compile Include="../../src/sessions.cs" />
-    <Compile Include="../../src/loggate.cs" />
   </ItemGroup>
 </Project>

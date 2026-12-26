@@ -64,8 +64,8 @@ internal sealed class TurboMeter {
 /// <summary>Which text the purple Crusader's talk is showing, read from where his script is.</summary>
 internal enum TalkText { None, OneLine, TwoLine, Closed }
 
-/// <summary>What the widget draws: ms per press (null: no turbo seen yet), skipped and missed beats in percent, how often each Talk length came up, and
-/// how often the Crusader walked on none, one, or two or more stops between talks.</summary>
+/// <summary>The turbo and dialogue numbers: ms per press (null: no turbo seen yet), skipped and missed beats in percent, how
+/// often each Talk length came up, and how often the Crusader walked on none, one, or two or more stops between talks.</summary>
 internal readonly record struct TurboStats(double? Ms, double SkipPct, double MissPct, (int talk, int n)[] One, (int talk, int n)[] Two, int[] Steps);
 
 /// <summary>

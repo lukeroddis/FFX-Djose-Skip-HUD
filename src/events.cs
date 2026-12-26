@@ -1,4 +1,4 @@
-﻿// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: MIT
 
 namespace DjoseHud;
 
@@ -8,12 +8,11 @@ internal enum EvKind { Info, Talk, Trigger, Hold, Good, Bad, Warn }
 internal readonly record struct BarsState(long Talk, long Now, long? Start, long? Run, long? Hold, long? Script, int Stay,
                                           string Spot, string? Result, bool ResultGood, bool Unknown, bool Still);
 
-/* Per-frame attempt events, ported from live_logger.Events: talks with the "if final" hint, Talk, trigger + Run,
- * release + Hold, soft resets, battles, the speed-up, the pincer gap, W3, the Priest stand, and success / fail with
- * the logger's fail reasons.  Not ported: the session tallies and the results.csv row.
+/* Follows the attempt frame by frame: talks, Talk, the trigger and Run, his release and Hold, soft resets, battles, the
+ * speed-up, the pincer, W3, where Tidus stands at the Priest, and the result with its reason.  No game access here:
+ * tools/replay runs it on recorded sessions and tests/ on made-up ones.
  *
- * Times are in game steps: the frame counter plus any extra step the game ran on a count it did not advance
- * (the logger's "two steps on one frame", seen here directly as a second main-loop pass with movement). */
+ * Times are in game steps: the frame counter, plus any extra step the game ran on a count it did not advance. */
 internal sealed class Detector {
     private sealed class Frame {
         public long    step;
@@ -24,8 +23,8 @@ internal sealed class Detector {
     }
 
     private sealed class Attempt {
-        public long    trig, trig_field, t2t;
-        public long?   start, rel, n;
+        public long    trig, trig_field;
+        public long?   rel, n;
         public string  spot = "?";
         public bool    battle, enc_prayer, speedup, speedup_before;
         public int?    battle_rel;
@@ -40,8 +39,8 @@ internal sealed class Detector {
         // W3: distances from W3 last frame; who has passed it
         public readonly Dictionary<ushort, double> w3d    = [];
         public readonly HashSet<ushort>            passed = [];
-        public string? w3;
-        public bool    w3_battle;
+        public bool    w3_done, w3_choco_first, w3_battle;
+        public double  w3_behind;   // the chocobo's distance behind Clasko, unless it was there first
         // the Priest stand
         public readonly List<(long ff, double dx, double dz)> hist = [];
         public double? bear, dist;
@@ -50,39 +49,41 @@ internal sealed class Detector {
     private readonly Action<long, string, EvKind> _emit;   // (frame, text for the log, colour)
 
     public int Number { get; private set; } = 1;
-    /// <summary>The last talk's step, and frames from it to Tidus's first move (null: not yet).</summary>
-    public long?   TalkStep  => _talk_step;
-    public long?   FirstMove => _first_move;
+    /// <summary>The last talk's step.</summary>
+    public long?   TalkStep => _talk_step;
 
     private Frame?   _prev;
     private double?  _gap_cs;      // his last road position before a gap (map change, load): to still see a reset
     private double?  _heading;
     private long?    _talk_step, _first_move, _trig_step;
-    private double?  _talk_s, _max_cs;
+    private double?  _talk_s;
     private int      _stay;
     private Attempt? _att;
     private bool     _recorded;
     private long     _shift_total;
-    private string?  _speedup_pre;
+    private bool     _speedup_pre;   // the speed-up was on between the last talk and the trigger
 
     // battles
     private bool  _in_battle, _resume_pending;
     private long? _pre_battle_step, _back_step;
 
-    /// <summary>An attempt's result, as an index into Djose.KINDS (not raised for resets that say nothing).</summary>
-    public Action<int>? Result;
+    /// <summary>An attempt's result, for the session chart (not raised for resets that say nothing).</summary>
+    public Action<Kind>? Result;
 
     public Detector(Action<long, string, EvKind> emit) { _emit = emit; }
 
     // A talk is one line, written when its text closes and the length is known; anything else that happens first (a
     // reset, a battle) writes it out as it stands.
     private (long f, string t)? _talk_line;
-    private void Say(long step, string text, EvKind kind) { FlushTalk(null); _emit(step, text.Replace("on near", "near"), kind); }
+    private void Say(long step, string text, EvKind kind) { FlushTalk(null); _emit(step, text, kind); }
     private void FlushTalk(string? text) {
         if (_talk_line is not (long f, string t)) return;
         _talk_line = null;
-        _emit(f, (text == null ? t : $"{t}, {text}").Replace("on near", "near"), EvKind.Talk);
+        _emit(f, text == null ? t : $"{t}, {text}", EvKind.Talk);
     }
+
+    /// <summary>"on X-1", or "near X-8" away from his usual stops.</summary>
+    private static string On(string spot) => spot.StartsWith("near") ? spot : $"on {spot}";
 
     // The number goes up only when the attempt before it had a talk, so loading the save is not attempt 1.
     private int _announced;
@@ -98,13 +99,9 @@ internal sealed class Detector {
     private string? _bar_result;
     private bool    _bar_good;
 
-    // Talk on the bars, as the OBS overlay works it out live (overlay_template.html, parts()): the text has closed when
-    // the game reads the talk button again (its field is 0 while the text is up) or when Tidus moves.  Checked on 278
-    // logged finals: the first press is within 1 frame of the logged Talk in 274.  Once he crosses the trigger, Talk is
-    // his first move, as in the log.  No sign by +45: Talk is unknown (shown dim at 45).
-    // In the game that guess is not used: the Crusader's script says when the text closes (dialogue.cs), and until then
-    // Talk just keeps growing.  The guess took a turbo press before the text box opened for the close ("Talk 15",
-    // user, 2026-12-26).  It stays for old logs (tools/replay) and in case the script cannot be read.
+    // Talk on the bars.  In the game the Crusader's script says when the text closes (dialogue.cs); until then Talk just
+    // keeps growing.  Without the script (old recordings, or it could not be read) it is a guess: the text has closed when
+    // the game reads the talk button again, or when Tidus moves; no sign of either by +45 and Talk is unknown.
     /// <summary>The text's closing frame comes from the script (TextClosed), not from the guess.</summary>
     public bool ExactText { get; set; }
     private long? _bar_text;   // Talk from the script: frames from the talk to the first frame Tidus can move
@@ -163,9 +160,9 @@ internal sealed class Detector {
             _last_step = step; _last_tid = tid;
             if (_talk_s != null) Number++;
             Announce(step);
-            _recorded = false; _max_cs = null; _att = null;
+            _recorded = false; _att = null;
             _bar_result = null;
-            _heading = null; _talk_step = null; _talk_s = null; _trig_step = null; _first_move = null; _speedup_pre = null;
+            _heading = null; _talk_step = null; _talk_s = null; _trig_step = null; _first_move = null; _speedup_pre = false;
             _prev = cur;
             return;
         }
@@ -185,158 +182,173 @@ internal sealed class Detector {
         }
         if (p == null) return;
 
-        if (_att == null && Math.Abs(cs) < 150) _max_cs = _max_cs is double m ? Math.Max(m, cs) : cs;
-
         bool moved = Math.Abs(cs - p.cs) > 0.5;
+        if (moved) { Release(cur); _heading = crot; }
+        Talk(p, cur);
+        FirstMoves(p, cur, btn);
+        Trigger(p, cur);
+        Overstep(cur);
+        Track(p, cur, choco, lead);
+    }
 
-        // Release: he walks on near the X-spot after the trigger.
-        if (moved && _trig_step is long ts && cs > -15 && cs < 15) {
-            long   n    = step - ts;
-            string spot = _talk_s is double s ? Djose.SpotName(s) : "?";
-            string? known = Djose.Result(spot, (int)n);
-            bool right = known != null && known.StartsWith("SUCCESS"), cut = _att != null && _att.enc_prayer;
-            string txt = cut ? $"Hold {n}: cut short by the encounter" : $"Hold {n}: {HoldText(spot, n)}";
-            // a Spin under 1 cannot be: a battle upset the count, so leave it out
-            if (!cut && _talk_step is long tk && step - tk - Djose.PRAY - _stay >= 1) txt += $"  (Spin {step - tk - Djose.PRAY - _stay}, Stay {_stay})";
-            if (!cut && _att != null && _att.battle) txt += ", count approximate (battle in between)";
-            Say(step, txt, right && !cut ? EvKind.Good : EvKind.Bad);
-            if (_att != null) { _att.n = n; _att.rel = step; }
-            _bar_hold = n; _bar_script = _talk_step is long tk2 ? step - tk2 : null;
-            _trig_step = null;
+    /// <summary>His release: he walks on near the X-spot after the trigger.</summary>
+    private void Release(Frame cur) {
+        if (_trig_step is not long ts || cur.cs is <= -15 or >= 15) return;
+        long   n    = cur.step - ts;
+        string spot = _talk_s is double s ? Djose.SpotName(s) : "?";
+        bool   cut  = _att != null && _att.enc_prayer, right = Djose.Result(spot, n)?.Kind == Kind.Success;
+        long?  script = _talk_step is long tk ? cur.step - tk : null;   // from the talk: Pray + Spin + Stay
+        string txt  = cut ? $"Hold {n}: cut short by the encounter" : $"Hold {n}: {HoldText(spot, n)}";
+        // a Spin under 1 cannot be: a battle upset the count, so leave it out
+        if (!cut && script - Djose.PRAY - _stay is long spin and >= 1) txt += $"  (Spin {spin}, Stay {_stay})";
+        if (!cut && _att != null && _att.battle) txt += ", count approximate (battle in between)";
+        Say(cur.step, txt, right && !cut ? EvKind.Good : EvKind.Bad);
+        if (_att != null) { _att.n = n; _att.rel = cur.step; }
+        _bar_hold = n; _bar_script = script;
+        _trig_step = null;
+    }
+
+    /// <summary>A talk: his talk script runs (priority 7) and he starts turning from his walking heading.</summary>
+    private void Talk(Frame p, Frame cur) {
+        if (cur.prio != 7 || _heading is not double hd0 || Math.Abs(p.crot - hd0) >= 0.003 || Math.Abs(cur.crot - hd0) <= 0.003 || Math.Abs(cur.cs) >= 30) return;
+        int?   stops = _talk_s is double ls ? (int)Math.Round((cur.cs - ls) / Djose.GRID_STEP) : null;   // since the last talk
+        double hd    = Djose.Mod(90 - hd0 * 180 / Math.PI, 360);
+        double off   = Djose.Mod(hd - Djose.Bearing(cur.tid.X - cur.crus.X, cur.tid.Y - cur.crus.Y) + 540, 360) - 180;
+        float  d     = Vector2.Distance(cur.tid, cur.crus);
+        string spot  = Djose.SpotName(cur.cs);
+        string again = stops == 0 ? " (again)" : stops > 1 ? $" (moved {stops} stops)" : "";
+        Announce(p.step);
+        FlushTalk(null);
+        _talk_line = (p.step, $"Talk {On(spot)}{again}: {Math.Abs(off):F0}\u00b0 {(off > 0 ? "left" : "right")}, {d:F1} u away");
+        if (!ExactText) FlushTalk(null);   // no text length to wait for
+        _stay = stops == 0 ? 1 : 0;
+        if (stops is int st && _talk_step is long pt && p.step - pt <= NEXT_TALK) _steps[Math.Clamp(st, 0, 2)]++;
+        _talk_step = p.step; _talk_s = cur.cs; _first_move = null; _speedup_pre = false;
+        _bar_spot = spot; _bar_run = _bar_hold = _bar_script = null; _bar_result = null;
+        _bar_sig = _bar_move = _bar_text = null; _talk_pos = cur.tid;
+    }
+
+    /// <summary>After the talk: Tidus's first move (Talk), and for the bars the first button read too.</summary>
+    private void FirstMoves(Frame p, Frame cur, int btn) {
+        if (_talk_step is not long t || _att != null) return;
+        long since = cur.step - t;
+        if (since >= 15) {
+            if (_bar_sig == null && btn != 0) _bar_sig = since;
+            if (_bar_move == null && (!ExactText || _bar_text != null) && Vector2.Distance(cur.tid, _talk_pos) > 0.3f) _bar_move = since;
         }
-        if (moved) _heading = crot;
+        if (_first_move == null && Vector2.Distance(cur.tid, p.tid) > 0.3f) _first_move = since;
+    }
 
-        // Talk: his talk script runs (priority 7) and he starts turning from his walking heading.
-        if (prio == 7 && _heading is double hd0 && Math.Abs(p.crot - hd0) < 0.003 && Math.Abs(crot - hd0) > 0.003 && Math.Abs(cs) < 30) {
-            int? k_mv = _talk_s is double ls ? (int)Math.Round((cs - ls) / Djose.GRID_STEP) : null;
-            double hd  = Djose.Mod(90 - hd0 * 180 / Math.PI, 360);
-            double off = Djose.Mod(hd - Djose.Bearing(tid.X - crus.X, tid.Y - crus.Y) + 540, 360) - 180;
-            float  d   = Vector2.Distance(tid, crus);
-            string again = k_mv == 0 ? " (again)" : k_mv > 1 ? $" (moved {k_mv} stops)" : "";
-            Announce(p.step);
-            FlushTalk(null);
-            _talk_line = (p.step, $"Talk on {Djose.SpotName(cs)}{again}: {Math.Abs(off):F0}\u00b0 {(off > 0 ? "left" : "right")}, {d:F1} u away");
-            if (!ExactText) FlushTalk(null);   // no text length to wait for
-            _stay = k_mv == 0 ? 1 : 0;
-            if (k_mv is int st && _talk_step is long pt && p.step - pt <= NEXT_TALK) _steps[Math.Clamp(st, 0, 2)]++;
-            _talk_step = p.step; _talk_s = cs; _first_move = null; _speedup_pre = null;
-            string sp = Djose.SpotName(cs);
-            _bar_spot = sp; _bar_run = _bar_hold = _bar_script = null; _bar_result = null;
-            _bar_sig = _bar_move = _bar_text = null; _talk_pos = tid;
+    /// <summary>Tidus crosses the chocobo's trigger: the attempt is on.</summary>
+    private void Trigger(Frame p, Frame cur) {
+        if (_att != null || _recorded || _talk_step is not long t || Djose.TrigSide(p.tid) >= 0 || Djose.TrigSide(cur.tid) < 0) return;
+        _trig_step = cur.step;
+        _att = new() { trig = cur.step, trig_field = cur.step - _shift_total, spot = _talk_s is double s ? Djose.SpotName(s) : "?",
+                       speedup = _speedup_pre, speedup_before = _speedup_pre };
+        string txt = "Trigger";
+        if (_first_move is long talk) {
+            long run = cur.step - t - talk;
+            txt += $": Talk {talk}, Run {run}"; _bar_run = run;
+            if (Djose.Run(_att.spot) is int usual && run != usual) txt += $" (usually {usual} from {_att.spot})";
         }
+        if (_att.speedup) txt += "  [speed-up on: counts not valid]";
+        Say(cur.step, txt, EvKind.Trigger);
+    }
 
-        // For the bars: the first talk-button read and the first move, from 15 frames after the talk.
-        if (_talk_step is long tb && _att == null && step - tb >= 15) {
-            if (_bar_sig == null && btn != 0) _bar_sig = step - tb;
-            if (_bar_move == null && (!ExactText || _bar_text != null) && Vector2.Distance(tid, _talk_pos) > 0.3f) _bar_move = step - tb;
+    /// <summary>He reached X+1 and the trigger is not crossed: the skip is no longer possible, so the attempt ends here.</summary>
+    private void Overstep(Frame cur) {
+        if (_att != null || _recorded || _talk_s is not double s || cur.cs <= Djose.OVERSTEP_AT || cur.cs >= 150) return;
+        _recorded = true;
+        Say(cur.step, $"RESULT: overstep, he reached X+1 before the trigger (last talk {On(Djose.SpotName(s))})", EvKind.Bad);
+        Result?.Invoke(Kind.Overstep);
+    }
+
+    /// <summary>After the trigger: the race, and how the attempt ends.</summary>
+    private void Track(Frame p, Frame cur, Vector2? choco, Vector2? lead) {
+        if (_att is not Attempt a) return;
+        long    field = cur.step - _shift_total;
+        Vector2 dp    = cur.tid - Djose.PRIEST;
+        Pincer(a, cur.step, field, choco, lead);
+        AtW3(a, cur.step, choco, lead);
+        PriestStand(a, cur.step, field, dp);
+
+        if (Djose.SegmentsCross(p.tid, cur.tid, Djose.CUT_TRIG[0], Djose.CUT_TRIG[1])) {
+            if (field - a.trig_field <= Djose.CUT_LATEST) Outcome(cur.step, "SUCCESS", "SUCCESS", Kind.Success);
+            else Fail(cur.step, cur.tid);
+            return;
         }
-
-        // Talk count: frames from the talk until Tidus first moves.
-        if (_talk_step is long t0 && _first_move == null && _att == null && Vector2.Distance(tid, p.tid) > 0.3f)
-            _first_move = step - t0;
-
-        // Trigger crossing.
-        if (Djose.TrigSide(p.tid) < 0 && Djose.TrigSide(tid) >= 0 && _talk_step is long t1 && _att == null) {
-            _trig_step = step;
-            _att = new() { trig = step, trig_field = step - _shift_total, t2t = step - t1,
-                           spot = _talk_s is double s2 ? Djose.SpotName(s2) : "?", start = _first_move };
-            if (_speedup_pre != null) { _att.speedup = true; _att.speedup_before = true; }
-            string txt = "Trigger";
-            if (_first_move is long fm) {
-                txt += $": Talk {fm}, Run {step - t1 - fm}"; _bar_run = step - t1 - fm;
-                if (Djose.Run(_att.spot) is int run && step - t1 - fm != run) txt += $" (usually {run} from {_att.spot})";
-            }
-            if (_att.speedup) txt += "  [speed-up on: counts not valid]";
-            Say(step, txt, EvKind.Trigger);
-        }
-
-        // Outcome.
-        if (_att != null) {
-            long field = step - _shift_total;
-            Vector2 dp = tid - Djose.PRIEST;
-            Track(step, field, dp, choco, lead);
-            if (_att == null) return;
-            if (Djose.SegmentsCross(p.tid, tid, Djose.CUT_TRIG[0], Djose.CUT_TRIG[1])) {
-                if (field - _att.trig_field <= Djose.CUT_LATEST) Outcome(step, "SUCCESS", "SUCCESS", Djose.SUCCESS);
-                else Fail(step, tid);
-            }
-            else if (dp.X + dp.Y > 0 && dp.Length() > 120) { /* being carried: wait for the trigger crossing */ }
-            else if ((_att.stance is long st && step - st > Djose.HELD_FAIL) || step - _att.trig > Djose.FAIL_AFTER) Fail(step, tid);
-            else {
-                // arrival: Tidus's first stop (STILL_FRAMES) within 30 u of the Priest
-                bool near = dp.Length() < 30, still = Vector2.Distance(tid, p.tid) < 0.15f;
-                _att.still = near && still ? _att.still + 1 : 0;
-                if (_att.still == Djose.STILL_FRAMES && _att.stance == null) {
-                    _att.stance = step;
-                    Say(step, $"At the Priest {step - Djose.STILL_FRAMES - _att.trig} frames after the trigger", EvKind.Info);
-                }
-            }
+        if (dp.X + dp.Y > 0 && dp.Length() > 120) return;   // being carried: wait for the line
+        if ((a.stance is long st && cur.step - st > Djose.HELD_FAIL) || cur.step - a.trig > Djose.FAIL_AFTER) { Fail(cur.step, cur.tid); return; }
+        // arrival: Tidus's first stop (STILL_FRAMES) within 30 u of the Priest
+        bool still = dp.Length() < 30 && Vector2.Distance(cur.tid, p.tid) < 0.15f;
+        a.still = still ? a.still + 1 : 0;
+        if (a.still == Djose.STILL_FRAMES && a.stance == null) {
+            a.stance = cur.step;
+            Say(cur.step, $"At the Priest {cur.step - Djose.STILL_FRAMES - a.trig} frames after the trigger", EvKind.Info);
         }
     }
 
-    /// <summary>After the trigger: the pincer gap, W3 and the Priest stand, as live_logger.Events.update.</summary>
-    private void Track(long step, long ff, Vector2 dp, Vector2? choco, Vector2? lead) {
-        Attempt a = _att!;
-        (ushort id, Vector2? pos)[] two = [(Djose.CHOCO, choco), (Djose.LEAD, lead)];
-
-        // The pincer: frames between Clasko and the chocobo passing the Priest (crossing the line through him across the road).
-        foreach ((ushort id, Vector2? pos) in two) {
+    /// <summary>The pincer: frames between Clasko and the chocobo passing the Priest (the line through him across the road).</summary>
+    private void Pincer(Attempt a, long step, long field, Vector2? choco, Vector2? lead) {
+        foreach ((ushort id, Vector2? pos) in new[] { (Djose.CHOCO, choco), (Djose.LEAD, lead) }) {
             if (pos is not Vector2 q || a.cross.ContainsKey(id)) continue;
             double v = q.X - Djose.PRIEST.X + q.Y - Djose.PRIEST.Y;
-            if (a.side.GetValueOrDefault(id, 0) < 0 && v >= 0) a.cross[id] = ff;
+            if (a.side.GetValueOrDefault(id, 0) < 0 && v >= 0) a.cross[id] = field;
             a.side[id] = v;
-            if (a.cross.ContainsKey(Djose.CHOCO) && a.cross.ContainsKey(Djose.LEAD) && a.gap == null) {
-                int g = (int)(a.cross[Djose.CHOCO] - a.cross[Djose.LEAD]);
-                a.gap = g;
-                string gv = Djose.GapVerdict(g)!;
-                // the numbers only: the Hold and the result say which way it failed, and this must not seem to disagree
-                Say(step, $"Pincer: chocobo {Math.Abs(g)} frames {(g < 0 ? "before" : "after")} Clasko (needs {Djose.GAP_OK.lo}-{Djose.GAP_OK.hi} after)", gv == "pincer timed right" ? EvKind.Good : EvKind.Bad);
-            }
         }
+        if (a.gap != null || !a.cross.TryGetValue(Djose.CHOCO, out long c) || !a.cross.TryGetValue(Djose.LEAD, out long l)) return;
+        int g = (int)(c - l);
+        a.gap = g;
+        // the numbers only: the Hold and the result say which way it failed, and this must not seem to disagree
+        Say(step, $"Pincer: chocobo {Math.Abs(g)} frames {(g < 0 ? "before" : "after")} Clasko (needs {Djose.GAP_OK.lo}-{Djose.GAP_OK.hi} after)",
+            Djose.GapVerdict(g) == Kind.Success ? EvKind.Good : EvKind.Bad);
+    }
 
-        // W3: when Clasko passes it, how far behind is the chocobo?
+    /// <summary>W3: when Clasko passes it, how far behind is the chocobo?</summary>
+    private void AtW3(Attempt a, long step, Vector2? choco, Vector2? lead) {
         double? choco_prev = a.w3d.TryGetValue(Djose.CHOCO, out double cp) ? cp : null;
-        foreach ((ushort id, Vector2? pos) in two) {
-            if (pos is not Vector2 q || a.w3 != null) continue;
-            double d3 = Vector2.Distance(q, Djose.W3);
-            if (a.w3d.TryGetValue(id, out double old3) && old3 < 12 && d3 > old3 && !a.passed.Contains(id)) {
-                a.passed.Add(id);
-                if (id == Djose.CHOCO && !a.passed.Contains(Djose.LEAD)) a.w3 = "chocobo first";
-                else if (id == Djose.LEAD && choco_prev is double c) a.w3 = Math.Round(c, 1).ToString(CultureInfo.InvariantCulture);
-                if (a.w3 != null) {
-                    if (step - (a.resumed ?? -999) < 30) a.w3_battle = true;   // field only just came back from a battle
-                    string wv = Djose.W3Verdict(a.w3)!;
-                    string need = string.Create(CultureInfo.InvariantCulture, $" (needs {Djose.W3_OK.lo:F1}-{Djose.W3_OK.hi:F1} behind)");
-                    Say(step, "W3: " + (a.w3 == "chocobo first" ? "chocobo there before Clasko" : $"chocobo {a.w3} u behind Clasko") + need
+        foreach ((ushort id, Vector2? pos) in new[] { (Djose.CHOCO, choco), (Djose.LEAD, lead) }) {
+            if (pos is not Vector2 q || a.w3_done) continue;
+            double dist = Vector2.Distance(q, Djose.W3);
+            if (a.w3d.TryGetValue(id, out double old) && old < 12 && dist > old && a.passed.Add(id)) {
+                if (id == Djose.CHOCO && !a.passed.Contains(Djose.LEAD)) a.w3_done = a.w3_choco_first = true;
+                else if (id == Djose.LEAD && choco_prev is double c) { a.w3_done = true; a.w3_behind = Math.Round(c, 1); }
+                if (a.w3_done) {
+                    a.w3_battle = step - (a.resumed ?? -999) < 30;   // the field only just came back from a battle
+                    Say(step, "W3: " + (a.w3_choco_first ? "chocobo there before Clasko" : $"chocobo {Num(a.w3_behind)} u behind Clasko")
+                              + $" (needs {Num(Djose.W3_OK.lo, "F1")}-{Num(Djose.W3_OK.hi, "F1")} behind)"
                               + (a.w3_battle ? ", may be off: a battle had just ended" : ""),
-                          wv.StartsWith("right") ? EvKind.Good : wv.StartsWith("borderline") ? EvKind.Warn : EvKind.Bad);
+                        W3Kind(a) switch { Kind.Success => EvKind.Good, Kind.Other => EvKind.Warn, _ => EvKind.Bad });
                 }
             }
-            a.w3d[id] = d3;
+            a.w3d[id] = dist;
         }
+    }
 
-        // The Priest stand: where Tidus was when Clasko and the chocobo caught him.
-        a.hist.Add((ff, dp.X, dp.Y));
+    private static Kind? W3Kind(Attempt a) => !a.w3_done ? null : a.w3_choco_first ? Kind.ChocoFast : Djose.W3Verdict(a.w3_behind);
+    private static string Num(double v, string format = "") => v.ToString(format, CultureInfo.InvariantCulture);
+
+    /// <summary>The Priest: where Tidus stood when Clasko and the chocobo caught him.</summary>
+    private void PriestStand(Attempt a, long step, long field, Vector2 dp) {
+        a.hist.Add((field, dp.X, dp.Y));
         if (a.hist.Count > 12) a.hist.RemoveAt(0);
-        if (a.cross.TryGetValue(Djose.LEAD, out long lead_ff) && a.bear == null) {
-            var h   = a.hist;
-            var old = h.LastOrDefault(q => q.ff <= lead_ff - Djose.SPOT_FRAMES_BEFORE, h[0]);
-            static double Along((long ff, double dx, double dz) q) =>
-                Djose.BandCoords(Djose.Bearing(q.dx, q.dz), Math.Sqrt(q.dx * q.dx + q.dz * q.dz)).along;
-            // follow a late walk-in up to the frame before the carry pushes him along the route
-            foreach (var q in h.Where(q => q.ff > old.ff).ToList()) {
-                if (Along(q) - Along(old) > 0.4) break;
-                old = q;
-            }
-            double b    = Djose.Bearing(old.dx, old.dz);
-            double dist = Math.Sqrt(old.dx * old.dx + old.dz * old.dz);
-            a.bear = Math.Round(b, 1); a.dist = Math.Round(dist, 1);
-            bool   shoved = a.cross.TryGetValue(Djose.CHOCO, out long cf) && cf <= lead_ff;
-            string? wrong = Djose.SpotProblem(b, dist);
-            Say(step, shoved ? "Priest position: the chocobo got there first and shoved Tidus"
-                        : wrong == null ? $"Priest position: good ({dist:F1} u)" : $"Priest position: {wrong}",
-                  shoved ? EvKind.Bad : wrong == null ? EvKind.Good : wrong.StartsWith("on the edge") ? EvKind.Warn : EvKind.Bad);
+        if (a.bear != null || !a.cross.TryGetValue(Djose.LEAD, out long clasko)) return;
+
+        static double Along((long ff, double dx, double dz) q) =>
+            Djose.BandCoords(Djose.Bearing(q.dx, q.dz), Math.Sqrt(q.dx * q.dx + q.dz * q.dz)).along;
+        var stand = a.hist.LastOrDefault(q => q.ff <= clasko - Djose.SPOT_FRAMES_BEFORE, a.hist[0]);
+        // follow a late walk-in up to the frame before the carry pushes him along the route
+        foreach (var q in a.hist.Where(q => q.ff > stand.ff).ToList()) {
+            if (Along(q) - Along(stand) > 0.4) break;
+            stand = q;
         }
+        double b = Djose.Bearing(stand.dx, stand.dz), dist = Math.Sqrt(stand.dx * stand.dx + stand.dz * stand.dz);
+        a.bear = Math.Round(b, 1); a.dist = Math.Round(dist, 1);
+        if (a.cross.TryGetValue(Djose.CHOCO, out long choco) && choco <= clasko)
+            Say(step, "Priest position: the chocobo got there first and shoved Tidus", EvKind.Bad);
+        else if (Djose.SpotProblem(b, dist) is (string wrong, bool edge))
+            Say(step, $"Priest position: {wrong}", edge ? EvKind.Warn : EvKind.Bad);
+        else Say(step, $"Priest position: good ({dist:F1} u)", EvKind.Good);
     }
 
     private void Shift(long k) {
@@ -347,88 +359,67 @@ internal sealed class Detector {
     }
 
     /// <summary>"right", or how far off and what that does.</summary>
-    static string HoldText(string spot, long n) {
-        string? known = Djose.Result(spot, (int)n);
-        if (known != null && known.StartsWith("SUCCESS")) return "right" + known[7..];   // "SUCCESS (tentative)" -> "right (tentative)"
-        if (!Djose.SUCCESS_N.TryGetValue(spot, out int tg)) return $"{known ?? "no data"} on {spot}";
-        return $"{Math.Abs(n - tg)} too {(n > tg ? "long" : "short")} ({spot} needs {tg}), {known}";
+    private static string HoldText(string spot, long n) {
+        HoldResult? known = Djose.Result(spot, n);
+        if (known is { Kind: Kind.Success } ok) return ok.Text;
+        if (!Djose.SUCCESS_N.TryGetValue(spot, out int target)) return $"{known?.Text ?? "no data"} {On(spot)}";
+        return $"{OffBy(n, target)} ({spot} needs {target}), {known?.Text}";
     }
+    private static string OffBy(long n, int target) => $"{Math.Abs(n - target)} too {(n > target ? "long" : "short")}";
 
     /// <param name="text">the log's line</param>
     /// <param name="brief">the short form for the bars</param>
     /// <param name="kind">for the session chart; null: not counted</param>
-    private void Outcome(long step, string text, string brief, int? kind) {
+    private void Outcome(long step, string text, string brief, Kind? kind) {
         Attempt? a = _att; _att = null; _recorded = true;
         if (a != null && a.speedup) {
             text += a.speedup_before ? " [speed-up on: Talk, Run and Hold not valid]" : " [speed-up on: Hold not valid]";
             brief += " [speed-up]";
         }
-        _bar_result = brief; _bar_good = kind == Djose.SUCCESS;
+        _bar_result = brief; _bar_good = kind == Kind.Success;
         Say(step, "RESULT: " + text, _bar_good ? EvKind.Good : EvKind.Bad);
-        if (kind is int kd) Result?.Invoke(kd);
+        if (kind is Kind k) Result?.Invoke(k);
     }
 
     private void Fail(long step, Vector2 tid) {
         Attempt a = _att!;
         if (a.near_tid is Vector2 nt && Vector2.Distance(tid, Djose.PRIEST) > 200) tid = nt;
         float d = Vector2.Distance(tid, Djose.PRIEST);
-        // Reason, most trusted first (live_logger._fail): an encounter in his prayer, the release count, W3, the pincer
-        // gap, the Priest position, then where Tidus is held.
-        string why, more = ""; int kind;
-        string  known = (a.n is long n ? Djose.Result(a.spot, (int)n) : null) ?? "";
-        string? prob  = a.bear is double bb ? Djose.SpotProblem(bb, a.dist ?? 10) : null;
-        bool    off   = prob != null && (a.gap ?? 0) > 0;
-        string? gv    = Djose.GapVerdict(a.gap);
-        string? w3v   = Djose.W3Verdict(a.w3);
-        if (a.enc_prayer) {
-            why = "encounter during his prayer"; more = "it released him early, so the chocobo was too fast"; kind = Djose.ENCOUNTER;
-        }
-        else if (a.battle_rel is int br && known.StartsWith("SUCCESS")) {
-            why = "chocobo too fast"; more = $"Hold {a.n} was right, but an encounter {br} frames after his release shifted the race"; kind = Djose.CHOCO_FAST;
-        }
-        else if (known.Contains("too fast")) {
-            why = known; kind = Djose.KindOf(known);
-            more = Djose.SUCCESS_N.TryGetValue(a.spot, out int t) ? $"Hold {a.n} was {Math.Abs(a.n!.Value - t)} too {(a.n > t ? "long" : "short")}" : $"Hold {a.n} from {a.spot}";
-        }
-        else if (w3v != null && w3v.Contains("too fast") && !a.w3_battle) {
-            why = w3v; kind = Djose.KindOf(w3v);
-            more = a.w3 == "chocobo first" ? "the chocobo reached W3 first" : $"the chocobo was {a.w3} u behind Clasko at W3";
-        }
-        else if (gv != null && gv.Contains("too fast")) {
-            why = gv; kind = Djose.KindOf(gv); more = $"the chocobo passed the Priest {Math.Abs(a.gap!.Value)} frames {(a.gap < 0 ? "before" : "after")} Clasko";
-        }
-        else if (off) {
-            why = "Priest position"; kind = Djose.PRIEST_POS; more = prob! + (gv == "pincer timed right" ? "; the pincer was timed right" : "");
-        }
-        else if (gv == "pincer timed right" && known.StartsWith("SUCCESS")) {
-            why = "Priest position"; kind = Djose.PRIEST_POS; more = $"Hold {a.n} and the pincer were right, but Tidus was pushed out of it";
-        }
-        else {
-            why = d > 26 ? "Clasko too fast?" : "chocobo too fast?"; kind = Djose.KindOf(why); more = "a guess from where Tidus ended up";
-        }
+        // The reason, most trusted first: an encounter in his prayer, the Hold, W3, the pincer, where Tidus stood at the
+        // Priest, then where he ended up.
+        HoldResult? hold  = a.n is long n ? Djose.Result(a.spot, n) : null;
+        bool        right = hold?.Kind == Kind.Success;
+        Kind?       gap   = Djose.GapVerdict(a.gap), w3 = W3Kind(a);
+        string?     stand = a.bear is double b && a.gap > 0 ? Djose.SpotProblem(b, a.dist ?? 10)?.text : null;
+        (Kind kind, string why, string more) =
+            a.enc_prayer ? (Kind.Encounter, "encounter during his prayer", "it released him early, so the chocobo was too fast")
+            : a.battle_rel is int br && right ? (Kind.ChocoFast, Djose.TooFastText(Kind.ChocoFast), $"Hold {a.n} was right, but an encounter {br} frames after his release shifted the race")
+            : hold is HoldResult h && Djose.TooFast(h.Kind) ? (h.Kind, h.Text, Djose.SUCCESS_N.TryGetValue(a.spot, out int t) ? $"Hold {a.n} was {OffBy(a.n!.Value, t)}" : $"Hold {a.n} from {a.spot}")
+            : w3 is Kind wk && Djose.TooFast(wk) && !a.w3_battle ? (wk, Djose.TooFastText(wk), a.w3_choco_first ? "the chocobo reached W3 first" : $"the chocobo was {Num(a.w3_behind)} u behind Clasko at W3")
+            : gap is Kind gk && Djose.TooFast(gk) ? (gk, Djose.TooFastText(gk), $"the chocobo passed the Priest {Math.Abs(a.gap!.Value)} frames {(a.gap < 0 ? "before" : "after")} Clasko")
+            : stand != null ? (Kind.PriestPosition, "Priest position", stand + (gap == Kind.Success ? "; the pincer was timed right" : ""))
+            : gap == Kind.Success && right ? (Kind.PriestPosition, "Priest position", $"Hold {a.n} and the pincer were right, but Tidus was pushed out of it")
+            : d > 26 ? (Kind.ClaskoFast, "Clasko too fast?", "a guess from where Tidus ended up")
+            : (Kind.ChocoFast, "chocobo too fast?", "a guess from where Tidus ended up");
         if (a.battle && !a.enc_prayer && a.battle_rel == null) more += "; there was an encounter after the trigger";
         Outcome(step, $"FAIL, {why}: {more} (ended {d:F0} u from the Priest)", $"FAIL: {why}", kind);
     }
 
-    /// <summary>Close the current attempt (reset or HUD unloaded).</summary>
+    /// <summary>Close the current attempt, at a reset.</summary>
+    /// <param name="why">what ended it, for the log</param>
     public void Finish(string why) {
         if (_att != null) {
             if (_att.enc_prayer || (_att.stance is long st && Now - st > 30)) Fail(Now, _att.near_tid ?? _last_tid);
             else {
                 // a reset after the release usually means the Hold already showed the attempt was lost: say what it said
-                string? said = _att.n is long n ? Djose.Result(_att.spot, (int)n) : null;
-                int?    kind = said == null || said.StartsWith("SUCCESS") ? null : Djose.KindOf(said);
-                Outcome(Now, kind == null ? $"none, {why} before the pincer" + (said != null ? $" (Hold {_att.n} was right)" : "")
-                                          : $"FAIL, {said}: {why} before the pincer, Hold {_att.n}: {HoldText(_att.spot, _att.n!.Value).Split(',')[0]}",
-                        kind == null ? "no result" : $"FAIL: {said}", kind);
+                HoldResult? hold = _att.n is long n ? Djose.Result(_att.spot, n) : null;
+                if (hold is HoldResult h && h.Kind != Kind.Success)
+                    Outcome(Now, $"FAIL, {h.Text}: {why} before the pincer, Hold {_att.n}: {HoldText(_att.spot, _att.n!.Value).Split(',')[0]}", $"FAIL: {h.Text}", h.Kind);
+                else Outcome(Now, $"none, {why} before the pincer" + (hold != null ? $" (Hold {_att.n} was right)" : ""), "no result", null);
             }
         }
         else if (_talk_s is double s && !_recorded) {
-            string sp   = Djose.SpotName(s);
-            bool   over = _max_cs is double m && m > Djose.GRID0 + 2 * Djose.GRID_STEP - 0.4;
-            Say(Now, over ? $"RESULT: overstep, he reached X+1 (last talk on {sp})"
-                          : $"No trigger: {why} (last talk on {sp})", over ? EvKind.Bad : EvKind.Info);
-            if (over) Result?.Invoke(Djose.OVERSTEP);
+            Say(Now, $"No trigger: {why} (last talk {On(Djose.SpotName(s))})", EvKind.Info);
             _recorded = true;
         }
     }
@@ -440,13 +431,11 @@ internal sealed class Detector {
             _att.speedup = true;
             Say(Now, $"Game speed {word}: this attempt's Hold count is not valid", EvKind.Warn);
         }
-        else if (_talk_step != null && _att == null && _speedup_pre == null) {
-            _speedup_pre = $"game speed {word} after the talk";
-        }
+        else if (_talk_step != null && _att == null) _speedup_pre = true;
     }
 
     /// <summary>Called when the battle-state byte changes (0 = field).</summary>
-    public void Battle(int state, int formation) {
+    public void Battle(int state) {
         if (state != 0 && !_in_battle) {
             _in_battle = true;
             Frame? p = _prev;

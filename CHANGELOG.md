@@ -3,6 +3,15 @@
 The version shows in the HUD's title (so in recordings too), at the top of every log, in the sessions file and in
 Fahrenheit's mod list. The middle number goes up for new features, the last one for fixes. 1.0.0 will be the first release.
 
+## 0.3.4 (2026-12-26)
+
+- An overstep is counted as soon as the Crusader reaches X+1 before you cross the trigger, not at the next reset
+
+## 0.3.3 (2026-12-26)
+
+- Code tidied up, with no change to what the HUD shows or writes
+- Unit tests for every attempt outcome, the numbers, the files and what each widget shows
+
 ## 0.3.2 (2026-12-26)
 
 - Clearer notices that this is a practice and learning tool, not allowed in live runs: README, code files, and AGENTS.md

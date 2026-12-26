@@ -31,6 +31,8 @@ the title always on and in the recorded picture.
 
 - `src/early.cs` draws the HUD before recorders copy the frame. If that fails the HUD stays off, by design.
 - `src/loggate.cs` holds attempt details back from the log while the HUD is not in the picture.
-- `src/module.cs` draws the title and the HUD; `src/settings.cs` has the F7 menu (no switch for the title, by design).
-- `CHANGELOG.md`: raise the version in `src/Fahrenheit.Mods.Template.csproj` and add an entry with every release.
+- `src/hud.cs` draws the title and places the widgets; `src/settings.cs` has the F7 menu (no switch for the title, by design).
+- `src/events.cs` works out what happened in an attempt; `src/widgets.cs` decides what each widget shows.
+- `tests` covers both: run `dotnet test`, and add a test with every change to them.
+- `CHANGELOG.md`: raise the version in `src/DjoseHud.csproj` and add an entry with every release.
 - Build and test commands are in `README.md`.
