@@ -4,6 +4,8 @@ A practice and learning tool for the Djose Skip in **Final Fantasy X HD Remaster
 
 It is a mod for the [Fahrenheit](https://github.com/fahrenheit-crew/fahrenheit) framework, built and tested on version 1.1.0.
 
+**Windows only for now:** the mod has only been tested on Windows. Fahrenheit also runs on Linux through Proton, but the mod has not been tried there.
+
 > [!IMPORTANT]
 > **For practice and learning only. The mod is not allowed in a submitted run on the [FFX leaderboards](https://www.speedrun.com/ffx).**
 >

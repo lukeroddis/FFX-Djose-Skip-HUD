@@ -131,7 +131,10 @@ unsafe class Program {
             f.SetValue(st, f.FieldType == typeof(FhSettingToggle) ? new FhSettingToggle(f.Name, f.Name != "show_ground")
                 : new FhSettingNumber(f.Name, f.Name == "log_lines" ? 6 : f.Name == "log_width" ? 30 : 18, min: 1, max: 100, step: 1, integers_only: true));
         void Set(string n, object? v) => (tm.GetField(n, ANY) ?? throw new MissingFieldException(n)).SetValue(m, v);
-        Set("_settings", st); Set("_lock", new System.Threading.Lock()); Set("_on_map", true); Set("_attempt", 7); Set("_frame", 5210u);
+#pragma warning disable CS9216   // only stored through reflection, never locked as an object
+        Set("_lock", new System.Threading.Lock());
+#pragma warning restore CS9216
+        Set("_settings", st); Set("_on_map", true); Set("_attempt", 7); Set("_frame", 5210u);
         Set("_kinds", new[] { 5, 3, 3, 2, 1, 1, 0 });
         Set("_bars", new BarsState(5000, 5200, 26, 26, 136, 188, 0, "X-1", "SUCCESS", true, false, false));
         Set("_log", new List<(long f, string t, EvKind k)> { (5000, "Talk on X-1: 44\u00b0 left, 7.0 u away, 1-line text, Talk 26", EvKind.Talk),

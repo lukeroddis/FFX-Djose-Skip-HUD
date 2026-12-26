@@ -80,7 +80,7 @@ internal sealed class TalkMeter {
 
     public const int LEAD = 2;
     /// <summary>A talk's text closed, however long it took: which text (1 or 2 lines), the talk's frame, and Talk.</summary>
-    public Action<int, long, long>? Closed;
+    public Action<int, long, long>? Closed = null;
 
     /// <param name="talk">the frame of the last talk (null: none)</param>
     public void Step(long step, TalkText text, long? talk) {
