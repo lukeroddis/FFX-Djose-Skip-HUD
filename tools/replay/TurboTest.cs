@@ -38,6 +38,23 @@ static class TurboTest {
         string S((int, int)[] a) => string.Join(" ", a);
         Check($"1-line {S(tm.Lengths(1))}", S(tm.Lengths(1)) == "(26, 1) (27, 2)");
         Check($"2-line {S(tm.Lengths(2))}", S(tm.Lengths(2)) == "(39, 1) (40, 1)");
+
+        // the live bar: a talk, a press at +16 before the text box opens, the text closing at +24 (Talk 26), Tidus off at +26
+        foreach (bool exact in new[] { false, true }) {
+            var d = new Detector((_, _, _) => { }) { ExactText = exact };
+            var tid = new Vector2(-89.6f, -32.1f); var crus = new Vector2(-96.611f, -32.12f); var back = new Vector2(-0.7f, -1.5f);
+            for (long s = 0; s < 5; s++) d.Update(s, tid, crus + back * (4 - s), 1.0f, 1);
+            for (long s = 5; s < 10; s++) d.Update(s, tid, crus, 1.0f, 1);
+            long t0 = 9, early = -1, open = -1;
+            for (long s = 10; s < 50; s++) {
+                if (s >= t0 + 26) tid += new Vector2(0.5f, 0.5f);
+                d.Update(s, tid, crus, 1.2f, 7, btn: s == t0 + 16 || s >= t0 + 24 ? 1 : 0);
+                if (s == t0 + 24) d.TextClosed(t0, 26);
+                if (s == t0 + 20) open = d.Bars?.Start ?? -1;
+                if (s == t0 + 30) early = d.Bars?.Start ?? -1;
+            }
+            Check($"bar, {(exact ? "script" : "old guess")}: Talk {open} while the text is up, {early} after", exact ? open == -1 && early == 26 : open == 16);
+        }
         Console.WriteLine(bad == 0 ? "all ok" : $"{bad} FAILED");
     }
 }

@@ -60,8 +60,9 @@ internal sealed class TurboMeter {
 /// <summary>Which text the purple Crusader's talk is showing, read from where his script is.</summary>
 internal enum TalkText { None, OneLine, TwoLine, Closed }
 
-/// <summary>What the widget draws: ms per press (null: no turbo seen yet) and how often each Talk length came up.</summary>
-internal readonly record struct TurboStats(double? Ms, (int talk, int n)[] One, (int talk, int n)[] Two);
+/// <summary>What the widget draws: ms per press (null: no turbo seen yet) and how often each Talk length came up, and
+/// how often the Crusader walked on none, one, or two or more stops between talks.</summary>
+internal readonly record struct TurboStats(double? Ms, (int talk, int n)[] One, (int talk, int n)[] Two, int[] Steps);
 
 /// <summary>
 ///     Talk lengths by text.  Talk is counted as everywhere else in the HUD: from the talk to the first frame Tidus can
@@ -78,6 +79,8 @@ internal sealed class TalkMeter {
     public const int LEAD = 2;
     /// <summary>A talk's text closed: which text (1 or 2 lines) and Talk.</summary>
     public Action<int, int>? TalkDone;
+    /// <summary>Any talk's text closed, however long it took: the talk's frame and Talk.</summary>
+    public Action<long, long>? Closed;
     /// <summary>Tidus moved off: frames from control coming back to his first move.</summary>
     public Action<long>? Moved;
 
@@ -88,6 +91,7 @@ internal sealed class TalkMeter {
         else if (text == TalkText.Closed && _text != TalkText.None) {
             int which = _text == TalkText.OneLine ? 0 : 1;
             _text = TalkText.None;
+            if (talk is long tc && step > tc) Closed?.Invoke(tc, step - tc + LEAD);
             if (talk is long t && step - t is > 0 and <= MAX_TALK) {
                 int c = (int)(step - t);
                 _n[which][c] = _n[which].GetValueOrDefault(c) + 1;

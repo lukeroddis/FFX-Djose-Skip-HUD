@@ -18,7 +18,7 @@ Status: in development, not released.
 | Title | Top centre | Always on while the mod is loaded, with the attempt number |
 | Frame bars | Bottom left | Tidus's Talk + Run + Hold against the Crusader's Pray + Spin + Stay, growing frame by frame, then the verdict and result |
 | Session chart | Centre left | A pie chart of this session's results: success, chocobo too fast, Clasko too fast, chocobo behind Clasko, Priest position, encounter, overstep. Resets before the trigger are not counted |
-| Turbo and dialogue (test) | Centre left | Your turbo's real speed as the game sees it, and how often the Crusader's 1-line and 2-line texts take each number of frames to clear |
+| Turbo and dialogue (test) | Centre left | Your turbo's real speed as the game sees it, and how often the Crusader's 1-line and 2-line texts take each number of frames to clear, and how many stops he walks on between talks (2+ is a double step) |
 | Road strip | Right | The road from above with everyone on it, and zoomed-in boxes at the Crusader, at W3 and following Tidus |
 | Log | Bottom right | Every event with its frame number |
 | Road markers | On the ground | A dot at Tidus's centre, and a green outline of where to stand beside the Priest |

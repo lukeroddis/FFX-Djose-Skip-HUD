@@ -85,6 +85,21 @@ internal sealed class Detector {
     // the game reads the talk button again (its field is 0 while the text is up) or when Tidus moves.  Checked on 278
     // logged finals: the first press is within 1 frame of the logged Talk in 274.  Once he crosses the trigger, Talk is
     // his first move, as in the log.  No sign by +45: Talk is unknown (shown dim at 45).
+    // In the game that guess is not used: the Crusader's script says when the text closes (dialogue.cs), and until then
+    // Talk just keeps growing.  The guess took a turbo press before the text box opened for the close ("Talk 15",
+    // user, 2026-12-26).  It stays for old logs (tools/replay) and in case the script cannot be read.
+    /// <summary>The text's closing frame comes from the script (TextClosed), not from the guess.</summary>
+    public bool ExactText { get; set; }
+    private long? _bar_text;   // Talk from the script: frames from the talk to the first frame Tidus can move
+    public void TextClosed(long talk_step, long talk) { if (talk_step == _talk_step) _bar_text = talk; }
+
+    // How many stops he walked on between two talks: none, one, two or more.  Only when the next talk came straight after
+    // his prayer (180-195 frames later in the logs), so letting him walk on purpose does not count.
+    private const int NEXT_TALK = 200;
+    private readonly int[] _steps = new int[3];
+    public int[] Steps => [.. _steps];
+    public void ResetSteps() => Array.Clear(_steps);
+
     private Vector2 _talk_pos;
     private long?   _bar_sig, _bar_move;
 
@@ -94,6 +109,7 @@ internal sealed class Detector {
             long now = _last_step - t;
             long? start = null; bool unknown = false;
             if (_bar_run != null) start = _first_move;
+            else if (ExactText) { if (_bar_text is long x) start = _bar_move is long mx && mx <= x + 3 ? mx : x; }
             else if (_bar_sig is long sig && sig <= 70) start = _bar_move is long mv && mv <= sig + 3 ? mv : sig;
             else if (_bar_move is long mv2 && mv2 <= 70) start = mv2;
             else if (now > 45) { start = 45; unknown = true; }
@@ -181,18 +197,19 @@ internal sealed class Detector {
             string again = k_mv == 0 ? " (again)" : k_mv > 1 ? $" ({k_mv} points!)" : "";
             _emit(p.step, $"talk on {Djose.SpotName(cs)}{again}  (you {d:F1} u, {Math.Abs(off):F0} deg {(off > 0 ? "left" : "right")})", EvKind.Talk);
             _stay = k_mv == 0 ? 1 : 0;
+            if (k_mv is int st && _talk_step is long pt && p.step - pt <= NEXT_TALK) _steps[Math.Clamp(st, 0, 2)]++;
             _talk_step = p.step; _talk_s = cs; _first_move = null; _speedup_pre = null;
             string sp = Djose.SpotName(cs);
             // the predicted script, used only for the outcome at the trigger (the "if final" line is gone: no time to read it)
             _pred = Djose.RUN.ContainsKey(sp) ? Djose.PredictScript(sp, Djose.Road(tid).across - clat, off, k_mv == 0).sc : null;
             _bar_spot = sp; _bar_run = _bar_hold = _bar_script = null; _bar_result = null;
-            _bar_sig = _bar_move = null; _talk_pos = tid;
+            _bar_sig = _bar_move = _bar_text = null; _talk_pos = tid;
         }
 
         // For the bars: the first talk-button read and the first move, from 15 frames after the talk.
         if (_talk_step is long tb && _att == null && step - tb >= 15) {
             if (_bar_sig == null && btn != 0) _bar_sig = step - tb;
-            if (_bar_move == null && Vector2.Distance(tid, _talk_pos) > 0.3f) _bar_move = step - tb;
+            if (_bar_move == null && (!ExactText || _bar_text != null) && Vector2.Distance(tid, _talk_pos) > 0.3f) _bar_move = step - tb;
         }
 
         // Talk count: frames from the talk until Tidus first moves.

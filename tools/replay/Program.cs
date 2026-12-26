@@ -70,6 +70,7 @@ foreach (var c in LastPerFrame()) {
     attempt = det!.Number;
 }
 det!.Finish("log ended");
+Console.WriteLine($"steps {string.Join(" ", det!.Steps)}");
 if (turbo.Total is (long tf, long tn) && tn > 0) Console.WriteLine($"turbo {tf * TurboMeter.FRAME_MS / tn:F2} ms per press, {tn} presses");
 
 void Show(long f) {

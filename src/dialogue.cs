@@ -12,7 +12,7 @@ public sealed unsafe partial class DjoseHudModule {
 
     private readonly TurboMeter[] _turbo = [new(), new(), new(), new()];
     private readonly TalkMeter    _talks = new();
-    private TurboStats _turbo_stats = new(null, [], []);
+    private TurboStats _turbo_stats = new(null, [], [], [0, 0, 0]);
     private bool?      _reset_seen;
     private bool       _talk_script_warned;
 
@@ -22,6 +22,7 @@ public sealed unsafe partial class DjoseHudModule {
             _turbo[i].RunDone = (ms, n) => _logger.Info($"turbo: {ms:F2} ms per press over {n} presses (button {bit:X2})");
         }
         _talks.TalkDone = (lines, talk) => _logger.Info($"f{_last_counter}  dialogue: {lines}-line text, Talk {talk}");
+        _talks.Closed   = _det.TextClosed;
         _talks.Moved    = d => _logger.Info($"f{_last_counter}  dialogue: first move {d} frames after control came back");
     }
 
@@ -31,7 +32,7 @@ public sealed unsafe partial class DjoseHudModule {
         bool flip = _settings.reset_turbo.get();
         if (_reset_seen is bool was && was != flip) {
             foreach (TurboMeter t in _turbo) t.Reset();
-            _talks.Reset();
+            _talks.Reset(); _det.ResetSteps();
             _logger.Info("turbo and dialogue numbers cleared");
         }
         _reset_seen = flip;
@@ -41,11 +42,13 @@ public sealed unsafe partial class DjoseHudModule {
             ushort held = FhUtil.get_at<ushort>(PAD_HELD);
             for (int i = 0; i < _turbo.Length; i++) _turbo[i].Step(step, (held & (0x10 << i)) != 0);
         }
-        _talks.Step(step, read_talk_text(), _det.TalkStep, _det.FirstMove);
+        TalkText shown = read_talk_text();
+        _det.ExactText = !_talk_script_warned;
+        _talks.Step(step, shown, _det.TalkStep, _det.FirstMove);
 
         long f = 0, n = 0;
         foreach (TurboMeter t in _turbo) { (long tf, long tn) = t.Total; f += tf; n += tn; }
-        TurboStats s = new(n > 0 ? f * TurboMeter.FRAME_MS / n : null, _talks.Lengths(1), _talks.Lengths(2));
+        TurboStats s = new(n > 0 ? f * TurboMeter.FRAME_MS / n : null, _talks.Lengths(1), _talks.Lengths(2), _det.Steps);
         lock (_lock) _turbo_stats = s;
     }
 
@@ -80,7 +83,7 @@ public sealed unsafe partial class DjoseHudModule {
 
     /// <summary>The widget, its top left corner at <paramref name="at"/>.</summary>
     private static void draw_turbo(ImDrawListPtr dl, Vector2 at, float k, TurboStats s) {
-        float t = 16f * k, row = t * 1.4f, w = 374f * k, h = 3f * row + 16f * k, lx = at.X + 12f * k, vx = lx + 72f * k;
+        float t = 16f * k, row = t * 1.4f, w = 374f * k, h = 4f * row + 16f * k, lx = at.X + 12f * k, vx = lx + 72f * k;
         dl.AddRectFilled(at, at + new Vector2(w, h), BOX, 14f * k);
         dl.AddRect      (at, at + new Vector2(w, h), EDGE, 14f * k, 2f);
         float y = at.Y + 8f * k;
@@ -90,7 +93,19 @@ public sealed unsafe partial class DjoseHudModule {
             : ms < 67.0 ? "67 ms or faster" : $"{ms:F1} ms   ({1000.0 / ms:F1} presses/s)", t, s.Ms == null ? GREY : TIDUS);
         y += row;
         Lengths("1-line", s.One); y += row;
-        Lengths("2-line", s.Two);
+        Lengths("2-line", s.Two); y += row;
+
+        // stops he walked on between two talks; two or more is the overstep a skipped turbo beat causes
+        text(dl, new(lx, y), "Steps", t, WHITE);
+        int talks = s.Steps.Sum();
+        if (talks == 0) text(dl, new(vx, y), "no talks yet", t, GREY);
+        else {
+            string[] names = ["0", "1", "2+"];
+            for (int i = 0; i < 3; i++)
+                text(dl, new(vx + 78f * k * i, y), $"{names[i]}: {100.0 * s.Steps[i] / talks:F0}%", t, i == 2 && s.Steps[2] > 0 ? CHOCO : WHITE);
+            string of = $"({talks})";
+            text(dl, new(at.X + w - 12f * k - measure(of, t).X, y), of, t, GREY);
+        }
 
         // the three commonest lengths, shortest first, the commonest in Tidus's colour
         void Lengths(string name, (int talk, int n)[] all) {
