@@ -135,3 +135,9 @@ Reading the game's memory can only be checked in the game: play an attempt and c
 ## 📄 Licence
 
 MIT, see [LICENSE](LICENSE). Based on the Fahrenheit template mod.
+
+The licence covers this mod's own code and documentation, not the game footage and screenshots shown on this page.
+
+This is an unofficial, non-commercial fan project. It is not affiliated with, endorsed by or supported by Square Enix. FINAL FANTASY and FINAL FANTASY X are trademarks or registered trademarks of Square Enix Holdings Co., Ltd. The game, its characters, and all game footage and screenshots are © SQUARE ENIX CO., LTD. All other trademarks belong to their respective owners.
+
+The mod does not include any game files. You need your own copy of the game to use it.
