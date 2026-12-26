@@ -26,7 +26,7 @@ public class WidgetTests {
         Assert.Equal("Talk 26=26 | Run 25=25 | Hold 132=132", Labels(v.Tidus));
         Assert.Equal("Pray 181=181 | =1 | Spin 1 + Stay 1=1", Labels(v.Crusader));
         Assert.Equal(v.Tidus.Sum(s => s.Frames), v.Crusader.Sum(s => s.Frames));
-        Assert.Equal(["Chocobo held 132 frames (X needs 132)", "Hold is right", "Result: SUCCESS"], v.Verdict.Select(l => l.Text));
+        Assert.Equal(["Chocobo held 132 frames (X needs 132)", "Correct Hold", "Result: SUCCESS"], v.Verdict.Select(l => l.Text));
         Assert.All(v.Verdict, l => Assert.Equal(Col.GREEN, l.Col));
     }
 

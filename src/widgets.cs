@@ -66,7 +66,7 @@ internal sealed record BarsView(long Frames, string? Spot, Segment[] Tidus, Segm
         if (show_verdict && s.Hold is long held && e >= total) {
             verdict.Add(new($"Chocobo held {held} frames" + (need != null ? $" ({s.Spot} needs {need})" : ""), 17f, need == null ? Col.WHITE : held == need ? Col.GREEN : Col.RED));
             if (Djose.Result(s.Spot, held) is HoldResult r)
-                verdict.Add(r.Kind == Kind.Success ? new("Hold is right", 19f, Col.GREEN) : new(char.ToUpper(r.Text[0]) + r.Text[1..], 19f, Col.RED));
+                verdict.Add(r.Kind == Kind.Success ? new("Correct Hold", 19f, Col.GREEN) : new(char.ToUpper(r.Text[0]) + r.Text[1..], 19f, Col.RED));
             // the attempt's own result: the Hold can be right and it still fail at the Priest
             if (s.Result != null) verdict.Add(new("Result: " + s.Result, 17f, s.ResultGood ? Col.GREEN : Col.RED));
         }
