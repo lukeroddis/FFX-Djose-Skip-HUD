@@ -20,7 +20,7 @@ internal sealed record SessionRow(DateTime Started, DateTime Updated, string Ver
 /// </summary>
 internal sealed class SessionFile(string path) {
     public static readonly string Header =
-        "started,updated,mod_version,language,attempts,results,success,success_pct,chocobo_too_fast,clasko_too_fast,"
+        "started,updated,mod_version,language,attempts,results,success,success_pct,hold_too_short,hold_too_long,"
       + "priest_position,encounter,overstep,other,turbo_ms,turbo_presses,turbo_skipped_pct,turbo_missed_pct,"
       + "talk_1line,talk_1line_usual,talk_1line_counts,talk_2line,talk_2line_usual,talk_2line_counts,"
       + "steps_0,steps_1,steps_2plus,steps_2plus_pct,notes";
@@ -48,7 +48,8 @@ internal sealed class SessionFile(string path) {
     ///     differently by a spreadsheet), it is set aside under another name instead, so nothing is lost.
     /// </summary>
     private List<string> Upgrade(List<string> lines) {
-        string[] was = lines[0].Split(','), now = Header.Split(',');
+        // up to 0.3.7 the wrong Holds had other names
+        string[] was = lines[0].Replace("chocobo_too_fast,clasko_too_fast", "hold_too_short,hold_too_long").Split(','), now = Header.Split(',');
         if (was[^1] != "notes" || was.Except(now).Any()) {
             string aside = Path.Join(Path.GetDirectoryName(path), $"{Path.GetFileNameWithoutExtension(path)}_until_{DateTime.Now:yyyyMMdd_HHmmss}.csv");
             File.Move(path, aside);

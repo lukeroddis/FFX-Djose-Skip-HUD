@@ -3,6 +3,17 @@
 The version shows in the HUD's title (so in recordings too), at the top of every log, in the sessions file and in
 Fahrenheit's mod list. The middle number goes up for new features, the last one for fixes. 1.0.0 will be the first release.
 
+## 0.4.0 (not released yet)
+
+- New areas to stand in by the Priest, on the road and in the Zoom-In View: green works whenever you get there, blue only if
+  Elma pushes Tidus while he is talking to the Priest, white only after she has run past
+- If you are already talking to the Priest when Elma arrives, the log says that she pushed Tidus and from where, and the
+  position is judged from there. Before, most of these successes were called a bad position
+- The log says how far the position was from the nearest area that works, and which way, for example "1.2 u too far left",
+  or that Tidus was too far away to be talking to the Priest
+- "Chocobo too fast" and "Clasko too fast" are now "Hold too short" and "Hold too long", also in the sessions file (lines
+  already there are kept). If the Hold was right and something else upset the race, it counts as Encounter or Other
+
 ## 0.3.7 (2026-12-26)
 
 - New name and address for the project: https://github.com/lukeroddis/FFX-Djose-Skip-HUD

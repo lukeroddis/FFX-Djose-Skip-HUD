@@ -121,6 +121,14 @@ public sealed class FileTests : IDisposable {
     }
 
     [Fact]
+    public void Old_names_for_wrong_Holds_are_brought_over() {
+        File.WriteAllLines(Csv, [SessionFile.Header.Replace("hold_too_short,hold_too_long", "chocobo_too_fast,clasko_too_fast"), SessionFile.Line(Row(T1, 5)) + ",mine"]);
+        new SessionFile(Csv).Write(Row(T2, 1));
+        Assert.Equal([SessionFile.Header, SessionFile.Line(Row(T1, 5)) + ",mine"], Lines.Take(2));
+        Assert.Single(Directory.GetFiles(_dir));
+    }
+
+    [Fact]
     public void Unknown_file_is_set_aside_not_lost() {
         File.WriteAllLines(Csv, ["started,from_the_future,notes", "a,b,c"]);
         new SessionFile(Csv).Write(Row(T2, 1));

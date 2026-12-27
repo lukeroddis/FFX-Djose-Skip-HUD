@@ -153,7 +153,7 @@ unsafe class Program {
             foreach (FieldInfo f in typeof(DjoseHudSettings).GetFields(ANY))
                 f.SetValue(st, f.FieldType == typeof(FhSettingToggle) ? new FhSettingToggle(f.Name, f.Name != "show_ground" && (f.Name != "show_debug" || scene == 1))
                     : new FhSettingNumber(f.Name, f.Name == "log_lines" ? lines : f.Name == "log_width" ? width : size, min: 1, max: 100, step: 1, integers_only: true));
-            string result = scene == 0 ? "SUCCESS" : "FAIL, Priest position: on the edge (0.3 u outside the strip, about 1 in 6 work); the pincer was timed right (ended 63 u from the Priest)";
+            string result = scene == 0 ? "SUCCESS" : "FAIL, Priest position: 5.9 u not far enough past the Priest (there before Elma); the pincer was timed right (ended 63 u from the Priest)";
             Set("_bars", new BarsState(5000, 5200, 26, 26, 136, 188, 0, "X-1", result, scene == 0, false, false));
             Set("_kinds", scene == 0 ? new[] { 1, 0, 0, 0, 0, 2, 0 } : new[] { 5, 3, 3, 2, 1, 1, 1 });
             Closeup crus = new(Area.Crusader, new(-80, 0), 90f, 1f), w3 = new(Area.W3, Djose.W3, 70f, 1f), tid = new(Area.Tidus, new(430, 660), 56f, 1f);
@@ -163,7 +163,7 @@ unsafe class Program {
         // a second, busier moment for the later frames: a failed attempt, every close-up, the debug line, no turbo seen yet
         scene2 = () => {
             Set("_kinds", new[] { 0, 0, 1, 0, 0, 0, 0 });
-            Set("_bars", new BarsState(5000, 5190, 26, 25, 134, 185, 1, "X", "FAIL: Clasko too fast", false, false, false));
+            Set("_bars", new BarsState(5000, 5190, 26, 25, 134, 185, 1, "X", "FAIL: Hold too long", false, false, false));
             Set("_turbo_stats", new TurboStats(null, 0, 0, [], [], [0, 0, 0]));
             Set("_closeups", new Closeup[] { new(Area.Crusader, new(-80, 0), 90f, 0.5f), new(Area.W3, Djose.W3, 70f, 1f), new(Area.Tidus, new(430, 660), 56f, 1f) });
         };

@@ -9,10 +9,10 @@ namespace DjoseHud;
 internal static class Col {
     public const uint TIDUS = 0xFFFFE03F, TIDUS_RUN = 0x99FFE03F, TIDUS_DIM = 0x66FFE03F, CHOCO = 0xFF4AD2FF, CLASKO = 0xFF8AE04B,
                       ELMA = 0xFF5B5BFF, CRUS = 0xFFFF8BC5, CRUS_SPIN = 0x99FF8BC5, CRUS_STAY = 0x55FF8BC5, PRIEST = 0xFFC8E6F0,
-                      GREEN = CLASKO, RED = ELMA, WHITE = 0xCCFFFFFF, GREY = 0xFFC0C0C0, DIM = 0xFF808080,
+                      GREEN = CLASKO, RED = ELMA, ELMA_PUSH = 0xFFFF9A5B /* blue: red would say do not stand here */, WHITE = 0xCCFFFFFF, GREY = 0xFFC0C0C0, DIM = 0xFF808080,
                       INK = 0xFF1A0D0B, BOX = 0xB01A0D0B, EDGE = 0x99FFFFFF, TRACK = 0x14FFFFFF, LOG_BOX = 0xC02A1311;
 
-    public static readonly uint[] KINDS = [GREEN, CHOCO, 0xFF9A9AFF /* light red, Clasko */, PRIEST, 0xFFFF8C5B /* blue */, 0xFFA0A0A0, 0xFF606060];
+    public static readonly uint[] KINDS = [GREEN, CHOCO, 0xFF3D8AFF /* orange */, PRIEST, 0xFFFF8C5B /* blue */, 0xFFA0A0A0, 0xFF606060];
 
     public static uint Of(EvKind k) => k switch {
         EvKind.Talk    => 0xFFFFFFFF,

@@ -24,7 +24,7 @@ lines.MoveNext();
 var head = lines.Current.Split(',').Select((h, i) => (h, i)).ToDictionary(p => p.h, p => p.i);
 int lastBattle = -1;
 long? lastFrame = null;
-(Vector2, Vector2, float, int, Vector2?, Vector2?, int) lastArgs = default;
+(Vector2, Vector2, float, int, Vector2?, Vector2?, int, Vector2?) lastArgs = default;
 // The logger writes a row whenever anything changes, sometimes several per frame: use the last row of each frame
 // (the state at the end of the frame, as the mod sees it after the game's main loop).
 IEnumerable<string[]> LastPerFrame() {
@@ -52,20 +52,21 @@ foreach (var c in LastPerFrame()) {
     float crot = float.Parse(F("crot"), inv);
     int prio = F("w_prio") == "" ? 0 : int.Parse(F("w_prio"), inv);
     if (F("speed") != "") det!.GameSpeed(int.Parse(F("speed"), inv));
-    Vector2? choco = null, lead = null;   // first of each in 'others' (id:x:z;...), as the logger takes them
+    Vector2? choco = null, lead = null, elma = null;   // first of each in 'others' (id:x:z;...), as the logger takes them
     foreach (var item in F("others").Split(';', StringSplitOptions.RemoveEmptyEntries)) {
         var q = item.Split(':'); int id = Convert.ToInt32(q[0], 16);
         var v = new Vector2(float.Parse(q[1], inv), float.Parse(q[2], inv));
         if (id == Djose.CHOCO && choco == null) choco = v;
         if (id == Djose.LEAD && lead == null) lead = v;
+        if (id == Djose.ELMA && elma == null) elma = v;
     }
     // The log has no row for frames where nothing changed; the game (and the mod) still runs them: replay them as still.
-    if (lastFrame is long lf && frame - lf > 1 && frame - lf < 600 && lastArgs is var (lt, lc, lr, lp, lch, lld, lb))
-        for (long g = lf + 1; g < frame; g++) { det!.Update(g, lt, lc, lr, lp, lch, lld, lb); Show(g); turbo.Step(g, lb != 0); }
+    if (lastFrame is long lf && frame - lf > 1 && frame - lf < 600 && lastArgs is var (lt, lc, lr, lp, lch, lld, lb, lel))
+        for (long g = lf + 1; g < frame; g++) { det!.Update(g, lt, lc, lr, lp, lch, lld, lb, lel); Show(g); turbo.Step(g, lb != 0); }
     int btn = F("talk_btn") == "" ? 0 : int.Parse(F("talk_btn"), inv);
-    det!.Update(frame, tid, crus, crot, prio, choco, lead, btn); Show(frame);
+    det!.Update(frame, tid, crus, crot, prio, choco, lead, btn, elma); Show(frame);
     turbo.Step(frame, btn != 0);
-    lastFrame = frame; lastArgs = (tid, crus, crot, prio, choco, lead, btn);
+    lastFrame = frame; lastArgs = (tid, crus, crot, prio, choco, lead, btn, elma);
 }
 det!.Finish("log ended");
 Console.WriteLine($"steps {string.Join(" ", det!.Steps)}");

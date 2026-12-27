@@ -43,7 +43,10 @@ internal sealed class Detector {
         public double  w3_behind;   // the chocobo's distance behind Clasko, unless it was there first
         // the Priest stand
         public readonly List<(long ff, double dx, double dz)> hist = [];
-        public double? bear, dist;
+        public Vector2? stand;        // (along, right) from the Priest, once Clasko is there
+        public bool     before_elma;  // he was standing there before Elma pushed him
+        public Vector2? pushed_from;  // where he stood when she first pushed him, unless he has moved by himself since
+        public int      quiet;        // frames in a row he has stood still
     }
 
     private readonly Action<long, string, EvKind> _emit;   // (frame, text for the log, colour)
@@ -141,7 +144,7 @@ internal sealed class Detector {
     private Vector2 _last_tid;
     private long Now => _last_step;
 
-    public void Update(long step, Vector2 tid, Vector2 crus, float crot, int prio, Vector2? choco = null, Vector2? lead = null, int btn = 0) {
+    public void Update(long step, Vector2 tid, Vector2 crus, float crot, int prio, Vector2? choco = null, Vector2? lead = null, int btn = 0, Vector2? elma = null) {
         (double cs, double clat) = Djose.Road(crus);
         if (_att != null && Vector2.Distance(tid, Djose.PRIEST) < 200) _att.near_tid = tid;
         Frame  cur = new() { step = step, tid = tid, crus = crus, crot = crot, cs = cs, clat = clat, prio = prio };
@@ -187,7 +190,7 @@ internal sealed class Detector {
         FirstMoves(p, cur, btn);
         Trigger(p, cur);
         Overstep(cur);
-        Track(p, cur, choco, lead);
+        Track(p, cur, choco, lead, elma);
     }
 
     /// <summary>His release: he walks on near the X-spot after the trigger.</summary>
@@ -263,10 +266,11 @@ internal sealed class Detector {
     }
 
     /// <summary>After the trigger: the race, and how the attempt ends.</summary>
-    private void Track(Frame p, Frame cur, Vector2? choco, Vector2? lead) {
+    private void Track(Frame p, Frame cur, Vector2? choco, Vector2? lead, Vector2? elma) {
         if (_att is not Attempt a) return;
         long    field = cur.step - _shift_total;
         Vector2 dp    = cur.tid - Djose.PRIEST;
+        ElmaPush(a, p.tid, cur, choco, lead, elma);
         Pincer(a, cur.step, field, choco, lead);
         AtW3(a, cur.step, choco, lead);
         PriestStand(a, cur.step, field, dp);
@@ -324,30 +328,47 @@ internal sealed class Detector {
         }
     }
 
-    private static Kind? W3Kind(Attempt a) => !a.w3_done ? null : a.w3_choco_first ? Kind.ChocoFast : Djose.W3Verdict(a.w3_behind);
+    private static Kind? W3Kind(Attempt a) => !a.w3_done ? null : a.w3_choco_first ? Kind.HoldShort : Djose.W3Verdict(a.w3_behind);
     private static string Num(double v, string format = "") => v.ToString(format, CultureInfo.InvariantCulture);
+
+    /// <summary>
+    ///     Elma comes by first.  If Tidus is already talking to the Priest he cannot step back, so she decides where the
+    ///     pincer finds him, and what counts is where he stood before.  If he runs on afterwards, her push did not matter.
+    /// </summary>
+    private void ElmaPush(Attempt a, Vector2 was, Frame cur, Vector2? choco, Vector2? lead, Vector2? elma) {
+        if (a.stand != null) return;
+        bool moved = Vector2.Distance(was, cur.tid) > 0.02f;
+        // touching distance is both sizes added; a little more, as they are pushed apart within the frame
+        bool Near(Vector2? who, float touch) => who is Vector2 w && Math.Min(Vector2.Distance(w, was), Vector2.Distance(w, cur.tid)) < touch + 1.5f;
+        if (moved && a.pushed_from == null && a.quiet >= 3 && Near(elma, 6.5f) && Vector2.Distance(was, Djose.PRIEST) <= Djose.TALK_RANGE + 0.5)
+            a.pushed_from = Djose.StandCoords(was - Djose.PRIEST);
+        else if (moved && a.pushed_from != null && !Near(elma, 6.5f) && !Near(lead, 7f) && !Near(choco, 15f)) a.pushed_from = null;
+        a.quiet = moved ? 0 : a.quiet + 1;
+    }
 
     /// <summary>The Priest: where Tidus stood when Clasko and the chocobo caught him.</summary>
     private void PriestStand(Attempt a, long step, long field, Vector2 dp) {
         a.hist.Add((field, dp.X, dp.Y));
         if (a.hist.Count > 12) a.hist.RemoveAt(0);
-        if (a.bear != null || !a.cross.TryGetValue(Djose.LEAD, out long clasko)) return;
+        if (a.stand != null || !a.cross.TryGetValue(Djose.LEAD, out long clasko)) return;
 
-        static double Along((long ff, double dx, double dz) q) =>
-            Djose.BandCoords(Djose.Bearing(q.dx, q.dz), Math.Sqrt(q.dx * q.dx + q.dz * q.dz)).along;
+        static double Along((long ff, double dx, double dz) q) => Djose.StandCoords(new((float)q.dx, (float)q.dz)).X;
         var stand = a.hist.LastOrDefault(q => q.ff <= clasko - Djose.SPOT_FRAMES_BEFORE, a.hist[0]);
         // follow a late walk-in up to the frame before the carry pushes him along the route
         foreach (var q in a.hist.Where(q => q.ff > stand.ff).ToList()) {
             if (Along(q) - Along(stand) > 0.4) break;
             stand = q;
         }
-        double b = Djose.Bearing(stand.dx, stand.dz), dist = Math.Sqrt(stand.dx * stand.dx + stand.dz * stand.dz);
-        a.bear = Math.Round(b, 1); a.dist = Math.Round(dist, 1);
+        a.before_elma = a.pushed_from != null;
+        Vector2 at = a.pushed_from ?? Djose.StandCoords(new((float)stand.dx, (float)stand.dz));
+        a.stand = at;
+        if (a.before_elma) Say(step, $"Elma pushed Tidus: he stood {Djose.StandText(at)}", EvKind.Info);
         if (a.cross.TryGetValue(Djose.CHOCO, out long choco) && choco <= clasko)
             Say(step, "Priest position: the chocobo got there first and shoved Tidus", EvKind.Bad);
-        else if (Djose.SpotProblem(b, dist) is (string wrong, bool edge))
-            Say(step, $"Priest position: {wrong}", edge ? EvKind.Warn : EvKind.Bad);
-        else Say(step, $"Priest position: good ({dist:F1} u)", EvKind.Good);
+        else {
+            (string text, bool works, bool edge) = Djose.Stand(at, a.before_elma);
+            Say(step, $"Priest position: {text} ({(a.before_elma ? "there before Elma" : Djose.StandText(at))})", works ? EvKind.Good : edge ? EvKind.Warn : EvKind.Bad);
+        }
     }
 
     private void Shift(long k) {
@@ -362,7 +383,7 @@ internal sealed class Detector {
         HoldResult? known = Djose.Result(spot, n);
         if (known is { Kind: Kind.Success } ok) return ok.Text;
         if (!Djose.SUCCESS_N.TryGetValue(spot, out int target)) return $"{known?.Text ?? "no data"} {On(spot)}";
-        return $"{OffBy(n, target)} ({spot} needs {target}), {known?.Text}";
+        return $"{OffBy(n, target)} ({spot} needs {target}){(known is { Kind: Kind.Other } k ? $", {k.Text}" : "")}";
     }
     private static string OffBy(long n, int target) => $"{Math.Abs(n - target)} too {(n > target ? "long" : "short")}";
 
@@ -389,17 +410,20 @@ internal sealed class Detector {
         HoldResult? hold  = a.n is long n ? Djose.Result(a.spot, n) : null;
         bool        right = hold?.Kind == Kind.Success;
         Kind?       gap   = Djose.GapVerdict(a.gap), w3 = W3Kind(a);
-        string?     stand = a.bear is double b && a.gap > 0 ? Djose.SpotProblem(b, a.dist ?? 10)?.text : null;
+        string?     stand = a.stand is Vector2 at && a.gap > 0 && Djose.Stand(at, a.before_elma) is (string off, false, _)
+                            ? off + (a.before_elma ? " (there before Elma)" : "") : null;
+        // the race went wrong with the right Hold: something else got in the way, so the Hold is not to blame
+        (Kind kind, string why, string more) Race(Kind k, string how) => right ? (Kind.Other, "the race went wrong", $"Hold {a.n} was right, but {how}") : (k, Djose.WrongHoldText(k), how);
         (Kind kind, string why, string more) =
-            a.enc_prayer ? (Kind.Encounter, "encounter during his prayer", "it released him early, so the chocobo was too fast")
-            : a.battle_rel is int br && right ? (Kind.ChocoFast, Djose.TooFastText(Kind.ChocoFast), $"Hold {a.n} was right, but an encounter {br} frames after his release shifted the race")
-            : hold is HoldResult h && Djose.TooFast(h.Kind) ? (h.Kind, h.Text, Djose.SUCCESS_N.TryGetValue(a.spot, out int t) ? $"Hold {a.n} was {OffBy(a.n!.Value, t)}" : $"Hold {a.n} from {a.spot}")
-            : w3 is Kind wk && Djose.TooFast(wk) && !a.w3_battle ? (wk, Djose.TooFastText(wk), a.w3_choco_first ? "the chocobo reached W3 first" : $"the chocobo was {Num(a.w3_behind)} u behind Clasko at W3")
-            : gap is Kind gk && Djose.TooFast(gk) ? (gk, Djose.TooFastText(gk), $"the chocobo passed the Priest {Math.Abs(a.gap!.Value)} frames {(a.gap < 0 ? "before" : "after")} Clasko")
+            a.enc_prayer ? (Kind.Encounter, "encounter during his prayer", "it released him early, so the Hold was too short")
+            : a.battle_rel is int br && right ? (Kind.Encounter, "encounter after his release", $"Hold {a.n} was right, but it came {br} frames after his release and shifted the race")
+            : hold is HoldResult h && Djose.WrongHold(h.Kind) ? (h.Kind, h.Text, Djose.SUCCESS_N.TryGetValue(a.spot, out int t) ? $"{a.n}, {a.spot} needs {t}" : $"{a.n} from {a.spot}")
+            : w3 is Kind wk && Djose.WrongHold(wk) && !a.w3_battle ? Race(wk, a.w3_choco_first ? "the chocobo reached W3 first" : $"the chocobo was {Num(a.w3_behind)} u behind Clasko at W3")
+            : gap is Kind gk && Djose.WrongHold(gk) ? Race(gk, $"the chocobo passed the Priest {Math.Abs(a.gap!.Value)} frames {(a.gap < 0 ? "before" : "after")} Clasko")
             : stand != null ? (Kind.PriestPosition, "Priest position", stand + (gap == Kind.Success ? "; the pincer was timed right" : ""))
             : gap == Kind.Success && right ? (Kind.PriestPosition, "Priest position", $"Hold {a.n} and the pincer were right, but Tidus was pushed out of it")
-            : d > 26 ? (Kind.ClaskoFast, "Clasko too fast?", "a guess from where Tidus ended up")
-            : (Kind.ChocoFast, "chocobo too fast?", "a guess from where Tidus ended up");
+            : d > 26 ? (Kind.HoldLong, "Hold too long?", "a guess from where Tidus ended up")
+            : (Kind.HoldShort, "Hold too short?", "a guess from where Tidus ended up");
         if (a.battle && !a.enc_prayer && a.battle_rel == null) more += "; there was an encounter after the trigger";
         Outcome(step, $"FAIL, {why}: {more} (ended {d:F0} u from the Priest)", $"FAIL: {why}", kind);
     }
@@ -413,7 +437,7 @@ internal sealed class Detector {
                 // a reset after the release usually means the Hold already showed the attempt was lost: say what it said
                 HoldResult? hold = _att.n is long n ? Djose.Result(_att.spot, n) : null;
                 if (hold is HoldResult h && h.Kind != Kind.Success)
-                    Outcome(Now, $"FAIL, {h.Text}: {why} before the pincer, Hold {_att.n}: {HoldText(_att.spot, _att.n!.Value).Split(',')[0]}", $"FAIL: {h.Text}", h.Kind);
+                    Outcome(Now, $"FAIL, {h.Text}: {_att.n}{(Djose.SUCCESS_N.TryGetValue(_att.spot, out int t) ? $", {_att.spot} needs {t}" : $" from {_att.spot}")} ({why} before the pincer)", $"FAIL: {h.Text}", h.Kind);
                 else Outcome(Now, $"none, {why} before the pincer" + (hold != null ? $" (Hold {_att.n} was right)" : ""), "no result", null);
             }
         }

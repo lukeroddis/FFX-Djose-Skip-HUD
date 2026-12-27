@@ -152,7 +152,7 @@ public sealed unsafe partial class DjoseHudModule : FhModule {
 
         long step = counter + _extra_steps;
         _det.GameSpeed(speed);
-        _det.Update(step, now.at.tid, now.at.crus, now.at.crot, now.prio, now.at.choco, now.at.clasko, now.btn);
+        _det.Update(step, now.at.tid, now.at.crus, now.at.crot, now.prio, now.at.choco, now.at.clasko, now.btn, now.at.elma);
         turbo_step(step, speed);
 
         BarsState? bars = _det.Bars;

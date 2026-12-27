@@ -5,7 +5,7 @@
         <Product>Djose Skip Practice HUD</Product>
         <Description>Practice HUD for the Djose Skip in Final Fantasy X.</Description>
         <!-- shown in the title, the log and the sessions file; raise it with every build that goes out, and add to CHANGELOG.md -->
-        <Version>0.3.7</Version>
+        <Version>0.4.0</Version>
         <Authors>Luke Roddis</Authors>
         <RepositoryType>git</RepositoryType>
         <RepositoryUrl>https://github.com/lukeroddis/FFX-Djose-Skip-HUD</RepositoryUrl>

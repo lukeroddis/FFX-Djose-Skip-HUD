@@ -3,7 +3,7 @@
 namespace DjoseHud;
 
 /// <summary>How an attempt ended, in the order of the session chart.  The Hold, W3 and the pincer are judged with it too.</summary>
-internal enum Kind { Success, ChocoFast, ClaskoFast, PriestPosition, Encounter, Overstep, Other }
+internal enum Kind { Success, HoldShort, HoldLong, PriestPosition, Encounter, Overstep, Other }
 
 /// <summary>What a Hold gives: the kind, and the words for it.</summary>
 internal readonly record struct HoldResult(Kind Kind, string Text);
@@ -40,14 +40,13 @@ internal static class Djose {
     public static readonly Dictionary<string, int> RUN       = new() { ["X"] = 25, ["X-1"] = 26 };
     public static readonly Dictionary<string, int> SUCCESS_N = new() { ["X"] = 132, ["X-1"] = 136 };
 
-    // What each Hold gives, by spot.  133 and 134 from X count as Clasko too fast: the chocobo lines up behind him, and the
-    // cure is the same, a shorter Hold.
-    static readonly HoldResult RIGHT = new(Kind.Success, "right"), CHOCO_FAST = new(Kind.ChocoFast, "chocobo too fast"),
-                               CLASKO_FAST = new(Kind.ClaskoFast, "Clasko too fast"), UNTESTED = new(Kind.Other, "untested");
+    // What each Hold gives, by spot.  Too short: the chocobo gets ahead; too long: it falls behind Clasko.
+    static readonly HoldResult RIGHT = new(Kind.Success, "right"), TOO_SHORT = new(Kind.HoldShort, "Hold too short"),
+                               TOO_LONG = new(Kind.HoldLong, "Hold too long"), UNTESTED = new(Kind.Other, "untested");
     static readonly Dictionary<string, Dictionary<int, HoldResult>> RESULTS = new() {
-        ["X"]   = new() { [130] = CHOCO_FAST, [131] = CHOCO_FAST, [132] = RIGHT, [133] = CLASKO_FAST, [134] = CLASKO_FAST, [135] = CLASKO_FAST },
-        ["X-1"] = new() { [135] = CHOCO_FAST, [136] = RIGHT, [137] = CLASKO_FAST },
-        ["X-2"] = new() { [132] = CHOCO_FAST, [133] = UNTESTED, [134] = new(Kind.ClaskoFast, "probably Clasko too fast") },
+        ["X"]   = new() { [130] = TOO_SHORT, [131] = TOO_SHORT, [132] = RIGHT, [133] = TOO_LONG, [134] = TOO_LONG, [135] = TOO_LONG },
+        ["X-1"] = new() { [135] = TOO_SHORT, [136] = RIGHT, [137] = TOO_LONG },
+        ["X-2"] = new() { [132] = TOO_SHORT, [133] = UNTESTED, [134] = new(Kind.HoldLong, "Hold probably too long") },
     };
     static readonly Dictionary<string, Dictionary<string, Dictionary<int, HoldResult>>> RESULTS_LANG = new() {
         ["ch"] = new() { ["X"] = new() { [130] = UNTESTED, [131] = new(Kind.Success, "right (tentative)"), [132] = RIGHT } },
@@ -63,42 +62,72 @@ internal static class Djose {
     public static readonly (int lo, int hi)       GAP_OK = (6, 7);
     public const int    SPOT_FRAMES_BEFORE = 6;
     public const double ROUTE_BEARING = 55.6;
-    public static readonly (double lo, double hi) BAND_ALONG = (-5.0, 11.0);
-    public const double BAND_EDGE = 0.5;
-    /// <summary>The working strip beside the Priest: how far to the side of the route, by how far along it.</summary>
-    public static (double lo, double hi) BandSide(double along) => (7.8 + 0.06 * along, Math.Max(9.3 + 0.15 * along, 9.2 + 0.31 * along));
+    public const double TALK_RANGE = 15, STAND_EDGE = 0.3;   // this little outside a stand area counts as on the edge
 
-    public static (double side, double along) BandCoords(double b, double d) {
-        double r = b * Math.PI / 180, a = ROUTE_BEARING * Math.PI / 180;
-        double dx = d * Math.Sin(r), dz = d * Math.Cos(r);
-        return (dx * Math.Cos(a) - dz * Math.Sin(a), dx * Math.Sin(a) + dz * Math.Cos(a));
+    /// <summary>A place by the Priest (game units from him) as (along the route, + is past him; to its right).</summary>
+    public static Vector2 StandCoords(Vector2 from_priest) {
+        float sa = MathF.Sin((float)(ROUTE_BEARING * Math.PI / 180)), ca = MathF.Cos((float)(ROUTE_BEARING * Math.PI / 180));
+        return new(from_priest.X * sa + from_priest.Y * ca, from_priest.X * ca - from_priest.Y * sa);
+    }
+    /// <summary>The other way: (along, right) to game units from the Priest.</summary>
+    public static Vector2 FromStand(Vector2 at) {
+        float sa = MathF.Sin((float)(ROUTE_BEARING * Math.PI / 180)), ca = MathF.Cos((float)(ROUTE_BEARING * Math.PI / 180));
+        return new(at.X * sa + at.Y * ca, at.X * ca - at.Y * sa);
     }
 
-    /// <summary>What is wrong with standing at bearing b, d u from the Priest; null if inside the working strip.</summary>
-    public static (string text, bool edge)? SpotProblem(double b, double d) {
-        (double side, double along) = BandCoords(b, d);
-        (double lo, double hi) = BandSide(Math.Clamp(along, BAND_ALONG.lo, BAND_ALONG.hi));
-        double outside = Math.Max(Math.Max(BAND_ALONG.lo - along, along - BAND_ALONG.hi), Math.Max(lo - side, side - hi));
-        if (outside <= 0) return null;
-        if (outside <= BAND_EDGE) return ($"on the edge ({outside:F1} u outside the strip, about 1 in 6 work)", true);
-        if (along < BAND_ALONG.lo) return ($"too far back ({-along:F1} u behind the Priest)", false);
-        if (along > BAND_ALONG.hi) return ($"too far ahead ({along:F1} u past the Priest)", false);
-        if (side < lo) return ($"too close to the route ({side:F1} u, needs {lo:F1}-{hi:F1})", false);
-        return ($"too far out ({side:F1} u, needs {lo:F1}-{hi:F1})", false);
+    /// <summary>"9.1 u past the Priest, 9.4 u right".</summary>
+    public static string StandText(Vector2 at) => FormattableString.Invariant(
+        $"{Math.Abs(at.X):F1} u {(at.X < 0 ? "before" : "past")} the Priest, {Math.Abs(at.Y):F1} u {(at.Y < 0 ? "left" : "right")}");
+
+    /// <summary>Standing there: good, on the edge (just outside), or how far off and which way.</summary>
+    /// <param name="before_elma">his text was open before Elma pushed him: she moves him, so other places work</param>
+    public static (string text, bool works, bool edge) Stand(Vector2 at, bool before_elma) {
+        // out of range and not pushed there by Elma: no text was open, so he was still free to move
+        if (!before_elma && at.Length() > TALK_RANGE + 0.5) return ("not talking to the Priest, too far away", false, false);
+        Vector2[][] areas = before_elma ? StandData.BEFORE : StandData.AFTER;
+        bool inside = areas.Any(a => Inside(a, at));
+        Vector2 off = at - areas.Select(a => Nearest(a, at)).MinBy(p => Vector2.Distance(p, at));   // from the nearest area that works
+        bool edge = off.Length() <= STAND_EDGE;
+        if (inside) return (StandData.ANY.Any(a => Inside(a, at)) ? "good, works whenever you get there" : "good", true, false);
+        string ahead = off.X > 0 ? "too far past the Priest" : "not far enough past the Priest", across = off.Y > 0 ? "too far right" : "too far left";
+        float x = Math.Abs(off.X), y = Math.Abs(off.Y);
+        if (at.X < 0 && at.X - off.X < 0) ahead = off.X > 0 ? "too close to the Priest" : "too far before the Priest";   // he and the area are both in front of him
+        if (edge) return ("on the edge, a little " + (x > 1.5f * y ? ahead : across), false, true);
+        // one way is enough when the other hardly matters; the nearest place is often diagonal, and then both do
+        return (Math.Min(x, y) < 0.45f * Math.Max(x, y) ? FormattableString.Invariant($"{off.Length():F1} u {(x > y ? ahead : across)}")
+                                                        : FormattableString.Invariant($"{y:F1} u {across}, {x:F1} u {ahead}"), false, false);
+    }
+
+    public static bool Inside(Vector2[] loop, Vector2 p) {
+        bool on = false;
+        for (int i = 0, j = loop.Length - 1; i < loop.Length; j = i++) {
+            Vector2 a = loop[i], b = loop[j];
+            if (a.Y > p.Y != b.Y > p.Y && p.X < (b.X - a.X) * (p.Y - a.Y) / (b.Y - a.Y) + a.X) on = !on;
+        }
+        return on;
+    }
+    private static Vector2 Nearest(Vector2[] loop, Vector2 p) {
+        Vector2 best = loop[0];
+        for (int i = 0, j = loop.Length - 1; i < loop.Length; j = i++) {
+            Vector2 a = loop[j], ab = loop[i] - a;
+            Vector2 q = a + ab * Math.Clamp(Vector2.Dot(p - a, ab) / Math.Max(1e-6f, ab.LengthSquared()), 0f, 1f);
+            if (Vector2.Distance(q, p) < Vector2.Distance(best, p)) best = q;
+        }
+        return best;
     }
 
     /// <summary>The pincer, from how many frames after Clasko the chocobo passes the Priest.  Other: just outside the working gap.</summary>
     public static Kind? GapVerdict(int? gap) => gap switch {
         null                                         => null,
         int g when g >= GAP_OK.lo && g <= GAP_OK.hi => Kind.Success,
-        int g when g >= GAP_OK.hi + 2                => Kind.ClaskoFast,
-        int g when g <= GAP_OK.lo - 3                => Kind.ChocoFast,
+        int g when g >= GAP_OK.hi + 2                => Kind.HoldLong,
+        int g when g <= GAP_OK.lo - 3                => Kind.HoldShort,
         _                                            => Kind.Other,
     };
 
     /// <summary>W3, from the chocobo's distance behind Clasko when he passes it.  Other: borderline, a little early.</summary>
     public static Kind W3Verdict(double behind) =>
-        behind < W3_OK.lo - 1 ? Kind.ChocoFast : behind > W3_OK.hi ? Kind.ClaskoFast : behind >= W3_OK.lo ? Kind.Success : Kind.Other;
+        behind < W3_OK.lo - 1 ? Kind.HoldShort : behind > W3_OK.hi ? Kind.HoldLong : behind >= W3_OK.lo ? Kind.Success : Kind.Other;
 
     static Djose() {
         HEAD = Vector2.Normalize(P1 - P0);
@@ -142,7 +171,7 @@ internal static class Djose {
             return r1;
         if (RESULTS.TryGetValue(spot, out var s) && s.TryGetValue(n, out var r2)) return r2;
         // further off than the table: the same fail, only worse
-        return SUCCESS_N.TryGetValue(spot, out int target) ? n < target ? CHOCO_FAST : CLASKO_FAST : null;
+        return SUCCESS_N.TryGetValue(spot, out int target) ? n < target ? TOO_SHORT : TOO_LONG : null;
     }
 
     /// <summary>The usual Run from this spot; null if not known.</summary>
@@ -169,10 +198,10 @@ internal static class Djose {
     }
 
     /// <summary>The kinds' names in the session chart, in the order of Kind.</summary>
-    public static readonly string[] KINDS = ["Success", "Chocobo too fast", "Clasko too fast", "Priest position",
+    public static readonly string[] KINDS = ["Success", "Hold too short", "Hold too long", "Priest position",
                                              "Encounter", "Overstep", "Other"];
 
-    public static bool TooFast(Kind? k) => k is Kind.ChocoFast or Kind.ClaskoFast;
-    /// <summary>"chocobo too fast" or "Clasko too fast", for a line of text.</summary>
-    public static string TooFastText(Kind k) => (k == Kind.ChocoFast ? CHOCO_FAST : CLASKO_FAST).Text;
+    public static bool WrongHold(Kind? k) => k is Kind.HoldShort or Kind.HoldLong;
+    /// <summary>"Hold too short" or "Hold too long", for a line of text.</summary>
+    public static string WrongHoldText(Kind k) => (k == Kind.HoldShort ? TOO_SHORT : TOO_LONG).Text;
 }

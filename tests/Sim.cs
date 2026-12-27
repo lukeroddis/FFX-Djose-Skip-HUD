@@ -16,7 +16,7 @@ internal sealed class Sim {
     public long Step = 1000, TalkAt, TrigAt;
     private float    _cs = START;
     private Vector2  _tid;
-    private Vector2? _choco, _clasko;
+    private Vector2? _choco, _clasko, _elma;
     private double   _w3 = 13; private int _gap = 7;
     private Vector2  _stand;
     private bool     _racing;
@@ -37,7 +37,7 @@ internal sealed class Sim {
     public void Tick(int prio = 0, float crot = H, int btn = 0) {
         Step++;
         if (_racing) Race((int)(Step - TrigAt));
-        Det.Update(Step, _tid, Crusader, crot, prio, _choco, _clasko, btn);
+        Det.Update(Step, _tid, Crusader, crot, prio, _choco, _clasko, btn, _elma);
     }
     public void Wait(int frames, int prio = 0) { for (int i = 0; i < frames; i++) Tick(prio); }
 
@@ -101,6 +101,23 @@ internal sealed class Sim {
         if (_run_from is Vector2 a && _run_to is Vector2 b) _tid = Vector2.Lerp(a, b, Math.Clamp((f - _run_start) / (float)_run_len, 0f, 1f));
     }
 
+    /// <summary>Elma walks past him at +480 and shoves him along the route.</summary>
+    public Sim ElmaPushes(float by) {
+        To(480);
+        Vector2 at = _tid, on = Djose.FromStand(new(1, 0));
+        for (int i = 0; i <= 10; i++) {
+            _elma = at + on * (by * i / 10f - 6.4f); _run_from = _run_to = at + on * (by * i / 10f);
+            Tick();
+        }
+        _elma = at + on * 60f; Tick();
+        return this;
+    }
+    /// <summary>He runs to another place by the Priest in 8 frames.</summary>
+    public Sim RunTo(float side, float along) {
+        _run_from = _tid; _run_to = Djose.PRIEST + Djose.FromStand(new(along, side)); _run_start = (int)(Step - TrigAt); _run_len = 8;
+        return this;
+    }
+
     public Sim To(int frame) { while (Step < TrigAt + frame) Tick(); return this; }
 
     /// <summary>The pincer carries Tidus over the cutscene line, starting so many frames after the trigger.</summary>
@@ -114,7 +131,7 @@ internal sealed class Sim {
 
     /// <summary>A soft reset and the save loaded again: he is back at the start of his road.</summary>
     public Sim Reset() {
-        _racing = false; _choco = _clasko = null; _cs = START; _tid = Crusader + new Vector2(5, -5);
+        _racing = false; _choco = _clasko = _elma = null; _cs = START; _tid = Crusader + new Vector2(5, -5);
         Tick();
         return this;
     }

@@ -70,7 +70,7 @@ The game looks at the button once per frame, so the fastest press it can see is 
 
 ### 3. Session Chart
 
-A pie chart to show your success rate with the skip relative to failures; Chocobo/Clasko too fast, Encounter Failure, Priest Positioning, and Overstepping.
+A pie chart to show your success rate with the skip relative to failures; Hold too short, Hold too long, Encounter Failure, Priest Positioning, and Overstepping.
 
 ![The Session Chart after 24 attempts](docs/images/session-chart.png)
 
@@ -82,7 +82,13 @@ A top-down view of the road and the live position of Tidus and the key NPCs on i
 
 ### 5. Road Markers
 
-A cyan dot at Tidus' centre in the road, as well as a green outline next to the Priest to aid in positioning for both the Crusader and Priest Setup.
+A cyan dot at Tidus' centre in the road, as well as shaded areas next to the Priest to aid in positioning for both the Crusader and Priest Setup.
+
+- **Green**: works whenever you get there, before or after Elma. The biggest is past the Priest and to the right. There is also a strip in front of him on the right, and a thin one on the left.
+- **Blue**: works only if you are already talking to the Priest when Elma arrives, because she pushes Tidus into place.
+- **White**: works only if you get there after Elma has run past.
+
+The same areas show in the Zoom-In View. They come from a simulation of the chase, checked against logged attempts on the PC version.
 
 ![The green outline and talk range by the Priest, and the dot under Tidus](docs/images/road-markers.png)
 

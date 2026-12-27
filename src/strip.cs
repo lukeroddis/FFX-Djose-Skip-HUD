@@ -93,6 +93,7 @@ public sealed unsafe partial class DjoseHudModule {
             Vector2[] pts = [.. RoadData.ROAD[i].Select(P)];
             fixed (Vector2* p = pts) fill_poly(dl, p, pts.Length, Col.Fade(i == 0 ? 0xAA634A3D : 0xCC1A0D0B, A));
         }
+        if (c.Area == Area.Tidus) draw_stands(dl, loop => [.. loop.Select(q => G(Djose.PRIEST + Djose.FromStand(q)))], A);
         draw_marks(dl, P, k, 8f, 13f, A);
         // true-size bodies (each character's collision size; a contact is the sum of two), at least 3 px
         void Body(Vector2? p, float rad, uint col) {
@@ -111,6 +112,12 @@ public sealed unsafe partial class DjoseHudModule {
         Body(cur.elma, 2.5f, Col.ELMA); Body(cur.clasko, 3f, Col.CLASKO); Body(cur.choco, 11f, Col.CHOCO); Body(cur.tid, 4f, Col.TIDUS);
         dl.PopClipRect();
         text(dl, at + new Vector2(10f * k, 6f * k), c.Title, 14f * k, Col.Fade(0xCCFFFFFF, A));
+        if (c.Area == Area.Tidus)   // the key to the zones, bottom left
+            for (int i = 0; i < ZONES.Length; i++) {
+                Vector2 row = at + new Vector2(10f * k, size - (24f + 17f * i) * k);
+                dl.AddRectFilled(row + new Vector2(0f, 2f * k), row + new Vector2(10f * k, 12f * k), Col.Fade(ZONES[i].col, 0.85f * A), 2f);
+                text(dl, row + new Vector2(15f * k, 0f), ZONES[i].name, 13f * k, Col.Fade(0xCCFFFFFF, A));
+            }
     }
 
     /// <summary>The road's marks: the chocobo trigger Tidus crosses (dashed pink), the cutscene line (white: carried over it is a

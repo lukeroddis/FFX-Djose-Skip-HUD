@@ -31,10 +31,10 @@ public class WidgetTests {
     }
 
     [Theory]
-    [InlineData("X", 133, "Clasko too fast")]
-    [InlineData("X", 125, "Chocobo too fast")]
-    [InlineData("X-1", 137, "Clasko too fast")]
-    [InlineData("X-1", 135, "Chocobo too fast")]
+    [InlineData("X", 133, "Hold too long")]
+    [InlineData("X", 125, "Hold too short")]
+    [InlineData("X-1", 137, "Hold too long")]
+    [InlineData("X-1", 135, "Hold too short")]
     public void Bars_verdict_for_a_wrong_Hold(string spot, int hold, string says) {
         BarsView v = BarsView.From(Bars(400, hold: hold, spot: spot, result: "FAIL: x"))!;
         Assert.Equal(says, v.Verdict[1].Text);
@@ -70,7 +70,7 @@ public class WidgetTests {
     public void Chart_shows_every_kind() {
         ChartView v = ChartView.From([5, 3, 3, 2, 1, 1, 1]);
         Assert.Equal(("This session: 5/16 successes (31%)", Col.GREEN), (v.Head, v.HeadCol));
-        Assert.Equal(["Success 5 (31%)", "Chocobo too fast 3 (19%)", "Clasko too fast 3 (19%)", "Priest position 2 (12%)", "Encounter 1 (6%)", "Overstep 1 (6%)", "Other 1 (6%)"],
+        Assert.Equal(["Success 5 (31%)", "Hold too short 3 (19%)", "Hold too long 3 (19%)", "Priest position 2 (12%)", "Encounter 1 (6%)", "Overstep 1 (6%)", "Other 1 (6%)"],
                      v.Slices.Select(s => s.Label));
         Assert.Equal(-MathF.PI / 2, v.Slices[0].From);
         for (int i = 1; i < v.Slices.Length; i++) Assert.Equal(v.Slices[i - 1].To, v.Slices[i].From);

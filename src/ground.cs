@@ -8,14 +8,17 @@ namespace DjoseHud;
  * camera space), followed by the PS2 projection values, [21] the y scale.  On the HD picture the lens is square:
  * pixel = (W/2, H/2) + ky * H/448 * (X/Z, Y/Z).  World y points down.
  *
- * Kept few on purpose: a dot at Tidus's centre, and an outline of where to stand by the Priest with his talk range.
+ * Kept few on purpose: a dot at Tidus's centre, and by the Priest his talk range and where to stand (stand_data.cs): green
+ * whenever Tidus gets there, blue only with Elma's push, white only after she has passed.
  * Nothing shows where to stand by the Crusader, so that runners find their own visual cues for him.  Marks are painted
  * over the picture, so a character standing on one does not hide it.
  */
 public sealed unsafe partial class DjoseHudModule {
     private const nint   CAMERA    = 0xD3FCD0;
     private const ushort PRIEST_ID = 0x206E;
-    private const float  TALK_RANGE = 15f;
+    private const float  TALK_RANGE = (float)Djose.TALK_RANGE;
+    private static readonly (Vector2[][] zone, uint col, string name)[] ZONES = [
+        (StandData.ZONE_ELMA, Col.ELMA_PUSH, "with Elma's push"), (StandData.ZONE_AFTER, Col.WHITE, "after Elma"), (StandData.ANY, Col.GREEN, "any time")];
 
     private readonly struct Cam {
         public readonly float[] m; public readonly float f; public readonly Vector2 c;
@@ -55,18 +58,18 @@ public sealed unsafe partial class DjoseHudModule {
         for (int i = 0; i < N; i += 2) dl.AddLine(p[i], p[(i + 1) % N], col, thick);
     }
 
-    /// <summary>The outline of where to stand by the Priest (Djose.BandSide), kept within his talk range.</summary>
-    private static List<Vector2> stand_outline(Vector2 priest) {
-        float A = (float)(Djose.ROUTE_BEARING * Math.PI / 180.0), sa = MathF.Sin(A), ca = MathF.Cos(A);
-        Vector2 At(float along, float side) => priest + new Vector2(along * sa + side * ca, along * ca - side * sa);
-        List<Vector2> near = [], far = [];
-        for (float a = (float)Djose.BAND_ALONG.lo; a <= Djose.BAND_ALONG.hi; a += 0.5f) {
-            (double lo, double hi) = Djose.BandSide(a);
-            near.Add(At(a, (float)lo));
-            far.Add(At(a, MathF.Min((float)hi, MathF.Sqrt(TALK_RANGE * TALK_RANGE - a * a))));
-        }
-        far.Reverse();
-        return [.. near, .. far];
+    /// <summary>
+    ///     Where to stand by the Priest, on the ground or in the close-up: three zones that never change, as there is no
+    ///     time to react if they did.
+    /// </summary>
+    /// <param name="path">(along, right) from the Priest to the screen; null if it cannot be drawn</param>
+    private static void draw_stands(ImDrawListPtr dl, Func<Vector2[], Vector2[]?> path, float A) {
+        foreach ((Vector2[][] zone, uint col, _) in ZONES)
+            foreach (Vector2[] loop in zone)
+                if (path(loop) is Vector2[] p) fixed (Vector2* q = p) {
+                    fill_poly(dl, q, p.Length, Col.Fade(col, 0.25f * A));
+                    dl.AddPolyline(q, p.Length, Col.Fade(col, 0.85f * A), 1.5f, ImDrawFlags.Closed);
+                }
     }
 
     private static void draw_ground(ImDrawListPtr dl, Vector2 display, float k) {
@@ -77,8 +80,7 @@ public sealed unsafe partial class DjoseHudModule {
             Vector2 at = ground_pos(a); float y = a->chr_pos_vec.Y;
             if (a->chr_id == Djose.TIDUS_ID) tidus ??= project(cam, new(at.X, y, at.Y));
             else if (a->chr_id == PRIEST_ID && Vector2.Distance(at, Djose.PRIEST) <= 30f) {   // only the Priest at the end of the road
-                if (ground_path(cam, stand_outline(at), y) is Vector2[] p)
-                    fixed (Vector2* q = p) dl.AddPolyline(q, p.Length, 0xDD8AE04B, 2f, ImDrawFlags.Closed);
+                draw_stands(dl, loop => ground_path(cam, loop.Select(s => at + Djose.FromStand(s)), y), 1f);
                 ring(dl, cam, at, y, TALK_RANGE, 0xAAC8E6F0, 1.5f);
             }
         }
