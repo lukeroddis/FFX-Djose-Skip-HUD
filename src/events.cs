@@ -45,6 +45,7 @@ internal sealed class Detector {
         public readonly List<(long ff, double dx, double dz)> hist = [];
         public Vector2? stand;        // (along, right) from the Priest, once Clasko is there
         public bool     before_elma;  // he was standing there before Elma pushed him
+        public Vector2? caught_from;  // the same for Clasko and the chocobo
         public Vector2? pushed_from;  // where he stood when she first pushed him, unless he has moved by himself since
         public int      quiet;        // frames in a row he has stood still
     }
@@ -343,6 +344,11 @@ internal sealed class Detector {
         if (moved && a.pushed_from == null && a.quiet >= 3 && Near(elma, 6.5f) && Vector2.Distance(was, Djose.PRIEST) <= Djose.TALK_RANGE + 0.5)
             a.pushed_from = Djose.StandCoords(was - Djose.PRIEST);
         else if (moved && a.pushed_from != null && !Near(elma, 6.5f) && !Near(lead, 7f) && !Near(choco, 15f)) a.pushed_from = null;
+        // in front of the Priest the pincer reaches him well before Clasko passes the Priest
+        bool caught = Near(lead, 7f) || Near(choco, 15f);
+        if (moved && a.caught_from == null && a.quiet >= 3 && caught && Vector2.Distance(was, Djose.PRIEST) <= Djose.TALK_RANGE + 0.5)
+            a.caught_from = Djose.StandCoords(was - Djose.PRIEST);
+        else if (moved && a.caught_from != null && !caught) a.caught_from = null;
         a.quiet = moved ? 0 : a.quiet + 1;
     }
 
@@ -360,7 +366,7 @@ internal sealed class Detector {
             stand = q;
         }
         a.before_elma = a.pushed_from != null;
-        Vector2 at = a.pushed_from ?? Djose.StandCoords(new((float)stand.dx, (float)stand.dz));
+        Vector2 at = a.pushed_from ?? a.caught_from ?? Djose.StandCoords(new((float)stand.dx, (float)stand.dz));
         a.stand = at;
         if (a.before_elma) Say(step, $"Elma pushed Tidus: he stood {Djose.StandText(at)}", EvKind.Info);
         if (a.cross.TryGetValue(Djose.CHOCO, out long choco) && choco <= clasko)

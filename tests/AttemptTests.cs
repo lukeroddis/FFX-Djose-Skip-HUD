@@ -97,6 +97,13 @@ public class AttemptTests {
         Assert.Equal(wrong.StartsWith("on the edge") ? EvKind.Warn : EvKind.Bad, s.Log.Single(l => l.t.StartsWith("Priest position: " + wrong)).k);
     }
 
+    [Fact]
+    public void In_front_of_the_Priest_his_place_is_read_before_the_first_push() {
+        Sim s = Sim.Setup(0).Hold(132, side: 7.8f, along: -11f).Carried(493);
+        Assert.Contains("(11.0 u before the Priest, 7.8 u right)", s.Last("Priest position"));
+        Ends(s, Kind.Success, "SUCCESS");
+    }
+
     // ---- there before Elma ----
     [Fact]
     public void Elma_pushes_him_from_a_good_place() {

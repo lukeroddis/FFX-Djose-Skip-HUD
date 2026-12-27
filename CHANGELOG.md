@@ -11,6 +11,7 @@ Fahrenheit's mod list. The middle number goes up for new features, the last one 
   position is judged from there. Before, most of these successes were called a bad position
 - The log says how far the position was from the nearest area that works, and which way, for example "1.2 u too far left",
   or that Tidus was too far away to be talking to the Priest
+- The position is read just before Clasko or the chocobo first touches Tidus. In front of the Priest it could be about 3 u off
 - "Chocobo too fast" and "Clasko too fast" are now "Hold too short" and "Hold too long", also in the sessions file (lines
   already there are kept). If the Hold was right and something else upset the race, it counts as Encounter or Other
 
