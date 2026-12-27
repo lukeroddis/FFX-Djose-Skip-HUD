@@ -61,6 +61,12 @@ internal static class Djose {
     public static readonly (double lo, double hi) W3_OK  = (12.0, 14.2);
     public static readonly (int lo, int hi)       GAP_OK = (6, 7);
     public const int    SPOT_FRAMES_BEFORE = 6;
+    // A battle puts everyone back a frame but leaves them facing the way they had already turned, so whoever is in a corner cuts it.
+    // Frames after the trigger when that ruins the right Hold (simulated; the ones at W3 also seen in logs).
+    private static readonly Dictionary<string, (int lo, int hi, string where)[]> CORNERS = new() {
+        ["X"]   = [(183, 183, "W2"), (390, 396, "W3")],
+        ["X-1"] = [(183, 186, "W2"), (389, 394, "W3")],
+    };
     public const double ROUTE_BEARING = 55.6;
     public const double TALK_RANGE = 15, STAND_EDGE = 0.3;   // this little outside a stand area counts as on the edge
 
@@ -117,6 +123,10 @@ internal static class Djose {
     }
 
     /// <summary>The pincer, from how many frames after Clasko the chocobo passes the Priest.  Other: just outside the working gap.</summary>
+    /// <summary>The corner a battle this many frames after the trigger disturbs, or null.</summary>
+    public static string? Corner(string spot, long frame) =>
+        CORNERS.TryGetValue(spot, out var all) ? all.FirstOrDefault(c => frame >= c.lo && frame <= c.hi).where : null;
+
     public static Kind? GapVerdict(int? gap) => gap switch {
         null                                         => null,
         int g when g >= GAP_OK.lo && g <= GAP_OK.hi => Kind.Success,

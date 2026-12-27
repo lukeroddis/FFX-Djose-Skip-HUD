@@ -222,6 +222,26 @@ public class AttemptTests {
         Assert.Contains("At the Priest 440 frames after the trigger", s.Text);
     }
 
+    [Theory]
+    [InlineData(0, 132, 392, 9, true)] [InlineData(-1, 136, 389, 3, true)]
+    [InlineData(0, 132, 388, 9, false)] [InlineData(0, 132, 397, 9, false)] [InlineData(-1, 136, 395, 3, false)]
+    public void Encounter_in_the_corner_at_W3(int stop, int hold, int at, int gap, bool corner) {
+        Sim s = Sim.Setup(stop).Hold(hold, gap: gap).To(at).Encounter().Stuck();
+        Assert.Equal(corner, s.Text.Contains("in the corner at W3: likely ruined"));
+        Assert.Equal(corner, s.Last("RESULT").StartsWith("RESULT: FAIL, encounter in the corner at W3"));
+        if (corner) Assert.Equal([Kind.Encounter], s.Results);
+    }
+
+    [Fact]
+    public void Encounter_in_a_corner_does_not_stop_a_success_or_hide_a_bad_position() {
+        Ends(Sim.Setup(0).Hold(132).To(392).Encounter().Carried(), Kind.Success, "SUCCESS");
+        Assert.Equal([Kind.PriestPosition], Sim.Setup(0).Hold(132, side: 12f).To(392).Encounter().Stuck().Results);
+    }
+
+    [Fact]
+    public void An_earlier_encounter_moves_the_corner_a_frame() =>
+        Assert.Contains("in the corner at W3", Sim.Setup(0).Hold(132).To(200).Encounter().To(389).Encounter().Stuck().Text);
+
     [Fact]
     public void Later_encounter_is_mentioned_in_a_fail() =>
         Assert.Contains("Hold too long: 134, X needs 132; there was an encounter after the trigger", Sim.Setup(0).Hold(134).To(200).Encounter().Stuck().Last("RESULT"));

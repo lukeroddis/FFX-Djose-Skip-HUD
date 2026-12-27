@@ -28,6 +28,8 @@ internal sealed class Detector {
         public string  spot = "?";
         public bool    battle, enc_prayer, speedup, speedup_before;
         public int?    battle_rel;
+        public int     battles;       // so far: each one puts everyone back a frame, which the count does not show
+        public string? corner;        // the corner they were in when one came
         public int     still;
         public long?   stance;
         public Vector2? near_tid;   // Tidus's last spot within 200 u of the Priest (before a reset teleports him)
@@ -423,6 +425,7 @@ internal sealed class Detector {
         (Kind kind, string why, string more) =
             a.enc_prayer ? (Kind.Encounter, "encounter during his prayer", "it released him early, so the Hold was too short")
             : a.battle_rel is int br && right ? (Kind.Encounter, "encounter after his release", $"Hold {a.n} was right, but it came {br} frames after his release and shifted the race")
+            : a.corner != null && right && gap != Kind.Success ? (Kind.Encounter, $"encounter in the corner at {a.corner}", $"Hold {a.n} was right, but the encounter disturbed their turn and shifted the race")
             : hold is HoldResult h && Djose.WrongHold(h.Kind) ? (h.Kind, h.Text, Djose.SUCCESS_N.TryGetValue(a.spot, out int t) ? $"{a.n}, {a.spot} needs {t}" : $"{a.n} from {a.spot}")
             : w3 is Kind wk && Djose.WrongHold(wk) && !a.w3_battle ? Race(wk, a.w3_choco_first ? "the chocobo reached W3 first" : $"the chocobo was {Num(a.w3_behind)} u behind Clasko at W3")
             : gap is Kind gk && Djose.WrongHold(gk) ? Race(gk, $"the chocobo passed the Priest {Math.Abs(a.gap!.Value)} frames {(a.gap < 0 ? "before" : "after")} Clasko")
@@ -430,7 +433,7 @@ internal sealed class Detector {
             : gap == Kind.Success && right ? (Kind.PriestPosition, "Priest position", $"Hold {a.n} and the pincer were right, but Tidus was pushed out of it")
             : d > 26 ? (Kind.HoldLong, "Hold too long?", "a guess from where Tidus ended up")
             : (Kind.HoldShort, "Hold too short?", "a guess from where Tidus ended up");
-        if (a.battle && !a.enc_prayer && a.battle_rel == null) more += "; there was an encounter after the trigger";
+        if (a.battle && kind != Kind.Encounter && a.battle_rel == null) more += "; there was an encounter after the trigger";
         Outcome(step, $"FAIL, {why}: {more} (ended {d:F0} u from the Priest)", $"FAIL: {why}", kind);
     }
 
@@ -478,6 +481,12 @@ internal sealed class Detector {
                     _att.battle_rel = (int)sr;
                     where += $", only {sr} after his release: likely ruined"; kind = EvKind.Bad;
                 }
+                else if (_att.n is long held && Djose.Result(_att.spot, held)?.Kind == Kind.Success
+                         && Djose.Corner(_att.spot, p.step - _att.trig + _att.battles) is string corner) {
+                    _att.corner = corner;
+                    where += $", in the corner at {corner}: likely ruined"; kind = EvKind.Bad;
+                }
+                _att.battles++;
                 if (_trig_step != null) {
                     _att.enc_prayer = true;
                     where += ", during his prayer: skip ruined"; kind = EvKind.Bad;
