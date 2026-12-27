@@ -3,7 +3,7 @@
 The version shows in the HUD's title (so in recordings too), at the top of every log, in the sessions file and in
 Fahrenheit's mod list. The middle number goes up for new features, the last one for fixes. 1.0.0 will be the first release.
 
-## 0.4.0 (not released yet)
+## 0.4.0 (2026-12-27)
 
 - New areas to stand in by the Priest, on the road and in the Zoom-In View: green works whenever you get there, blue only if
   Elma pushes Tidus while he is talking to the Priest, white only after she has run past
