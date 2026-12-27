@@ -21,7 +21,7 @@ It is a mod for the [Fahrenheit](https://github.com/fahrenheit-crew/fahrenheit) 
 >
 > By installing the mod you accept to only use it as a learning aid and submitting a run with the mod installed may result in a rejected submission or leaderboard ban.
 
-![A successful Djose Skip from X-1 with the HUD on (the encounters are cut out)](docs/images/hud.gif)
+![A successful Djose Skip from X-1 with the HUD on (part of the run up the road is cut out)](docs/images/hud.gif)
 
 ## ⚡Installing
 
@@ -66,19 +66,19 @@ The game looks at the button once per frame, so the fastest press it can see is 
 - **skip**: it came a frame late. Every turbo slower than 66.7 ms skips beats at an increasing rate, (e.g. about 5% at 68.4 ms, 11% at 70.4 ms, 22% at 74 ms).
 - **miss**: the game never saw a press, so the gap was 4 frames. This happens when the turbo is as fast as the game can see or faster, or uneven.
 
-![The Turbo Widget at 68.4 ms per press](docs/images/turbo-widget.png)
+![The Turbo Widget at 70.6 ms per press](docs/images/turbo-widget.png)
 
 ### 3. Session Chart
 
 A pie chart to show your success rate with the skip relative to failures; Hold too short, Hold too long, Encounter Failure, Priest Positioning, and Overstepping.
 
-![The Session Chart after 24 attempts](docs/images/session-chart.png)
+![The Session Chart after 16 attempts](docs/images/session-chart.png)
 
 ### 4. Djose Highroad Map and Zoom-In View
 
 A top-down view of the road and the live position of Tidus and the key NPCs on it. Next to it, a close-up view opens at several key moments on the road, namely the Crusader Setup, Waypoint 3 (W3) and the Priest Setup.
 
-![The Djose Highroad Map with the Zoom-In View at W3, then following Tidus from the Priest](docs/images/zoom-in.gif)
+![The Djose Highroad Map with the Zoom-In View at W3, then at the Priest with the shaded areas, following Tidus](docs/images/zoom-in.gif)
 
 ### 5. Road Markers
 
@@ -90,13 +90,13 @@ A cyan dot at Tidus' centre in the road, as well as shaded areas next to the Pri
 
 The same areas show in the Zoom-In View. They come from a simulation of the chase, checked against logged attempts on the PC version.
 
-![The green outline and talk range by the Priest, and the dot under Tidus](docs/images/road-markers.png)
+![The shaded areas and dashed talk range by the Priest, and the dot under Tidus, who is in the smaller blue area in front](docs/images/road-markers.png)
 
 ### 6. Log Widget and Outputted Logs
 
 A verbose log outputting details of events with their session frame number. This is also outputted to `logs/[session]/DjoseHud.DjoseHudModule.log` for debugging or post-session analysis.
 
-![The Log Widget](docs/images/log.png)
+![The Log Widget after a success where Elma pushed Tidus into place](docs/images/log.png)
 
 Session data is also appended to `logs/djosehud_sessions.csv` in the Fahrenheit folder, so information pertaining to success rate, turbo variance, language chosen, etc can be collated across multiple sessions.
 For logging of the number of frames for Talks, counts such as `26x27 27x3` mean Talk 26 came up 27 times and Talk 27 three times.
