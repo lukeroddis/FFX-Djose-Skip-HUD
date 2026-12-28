@@ -126,7 +126,7 @@ If the game crashed, please wait a minute for Fahrenheit to finish writing its c
 - the newest `.log` and `.dmp` files in the `crash` folder
 - the newest session folder in `logs`
 
-**Do not attach the zip to the public issue**, as it may contain private information. Open an issue to describe what happened, other mods installed, and send me the zip in a private message on Discord (`YOUR_USERNAME`).
+**Do not attach the zip to the public issue**, as it may contain private information. Open an issue to describe what happened, other mods installed, and email the zip to [luke@roddis.dev](mailto:luke@roddis.dev).
 
 ### 2. Known Issues
 
