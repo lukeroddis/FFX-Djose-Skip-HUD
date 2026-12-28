@@ -13,8 +13,4 @@
         <!-- NONE, not SEPARATE_SAVES: the HUD only reads the game, so it uses the normal save files. -->
         <FhManifestFlags>NONE</FhManifestFlags>
     </PropertyGroup>
-    <ItemGroup>
-        <!-- F7 menu names and descriptions (English for every game language for now). -->
-        <None Include="lang/**/*.json" CopyToPublishDirectory="PreserveNewest" />
-    </ItemGroup>
 </Project>

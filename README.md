@@ -119,9 +119,14 @@ Fixes, new features and other contributions are welcome. AI contributions are al
 
 ### 1. Reporting an Issue
 
-Every time the game starts, Fahrenheit makes a new folder in `logs`, named after the date and time. Zip the folder from the
-session with the problem and add it to a newly created issue. It holds everything the on-screen log showed (`DjoseHud.DjoseHudModule.log`), your
-HUD settings, and Fahrenheit's own messages. Give as much detail of the problem or feature request in the ticket.
+If the HUD shows something wrong or missing for a Djose Skip attempt, please attach the log from that session, `logs/[session]/DjoseHud.DjoseHudModule.log`, and describe the problem in as much detail as you can.
+
+If the game crashed, please wait a minute for Fahrenheit to finish writing its crash report. Then zip these together:
+
+- the newest `.log` and `.dmp` files in the `crash` folder
+- the newest session folder in `logs`
+
+**Do not attach the zip to the public issue**, as it may contain private information. Open an issue to describe what happened, other mods installed, and send me the zip in a private message on Discord (`YOUR_USERNAME`).
 
 ### 2. Known Issues
 
