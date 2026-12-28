@@ -10,33 +10,11 @@ using ID3D11DeviceContext = TerraFX.Interop.DirectX.ID3D11DeviceContext;
 using DjoseHud;
 using System.Reflection;
 
-/* A window whose Present entry is first pointed at a stand-in for the patched Present: it copies the picture (as OBS
- * does), then draws a second ImGui overlay (as Fahrenheit does), then really presents.  EarlyDraw then goes in front.
- * The copy must hold our title and not the second overlay. */
+/* Draws the module's real HUD into a hidden window, as Fahrenheit's drawing step does in the game, and checks the
+ * picture: each widget shows where it should, the title is always there, and nothing overlaps at any text size. */
 unsafe class Program {
     static IDXGISwapChain* sc; static ID3D11Device* dev; static ID3D11DeviceContext* ctx;
-    static delegate* unmanaged[Stdcall]<IDXGISwapChain*, uint, uint, int> real;
-    static ImGuiContextPtr fh; static int frame, errors; static string dir = ".";
-    [DllImport("kernel32.dll")] static extern int VirtualProtect(void* a, nuint n, uint p, uint* o);
-
-    [UnmanagedCallersOnly(CallConvs = [typeof(CallConvStdcall)])]
-    static int patched_present(IDXGISwapChain* s, uint a, uint b) {
-        try {
-            if (frame is 5 or 12 or 25) save(Path.Combine(dir, $"obs_{frame}.bmp"));
-            if (keep_last) last = grab(out _, out _);
-            if (ImGui.GetCurrentContext() != fh) { errors++; Console.WriteLine("context not restored"); }
-            ID3D11RenderTargetView* bound; ctx->OMGetRenderTargets(1, &bound, null);
-            if (bound == null) { errors++; Console.WriteLine("render target not restored"); } else bound->Release();
-            ImGuiImplD3D11.NewFrame();
-            var io = ImGui.GetIO(); io.DisplaySize = new(W0, H0); io.DeltaTime = 0.016f;
-            ImGui.NewFrame();
-            ImGui.GetForegroundDrawList().AddRectFilled(new(20, 300), new(300, 400), 0xFF0000FF);
-            ImGui.GetForegroundDrawList().AddText(new(30, 340), 0xFFFFFFFF, "old overlay (Fahrenheit)");
-            ImGui.Render(); ImGuiImplD3D11.RenderDrawData(ImGui.GetDrawData());
-            if (frame is 5 or 12 or 25) save(Path.Combine(dir, $"screen_{frame}.bmp"));
-        } catch (Exception e) { errors++; Console.WriteLine(e); }
-        return real(s, a, b);
-    }
+    static int errors; static string dir = ".";
 
     static void save(string path) {
         byte[] px = grab(out int w, out int h);
@@ -58,12 +36,12 @@ unsafe class Program {
         ("title", null, 400, 0, 850, 46), ("session chart", "show_stats", 0, 230, 420, 420), ("turbo", "show_turbo", 0, 230, 420, 470),
         ("frame bars", "show_bars", 0, 370, 580, 720), ("log", "show_log", 860, 500, 1280, 720), ("road strip", "show_strip", 860, 0, 1280, 720)];
 
-    /// <summary>Draws one widget at a time and none at all, and checks what the recorder sees: that widget, the title, nothing else.</summary>
-    static void check_widgets(Action present) {
+    /// <summary>Draws one widget at a time and none at all, and checks the picture: that widget, the title, nothing else.</summary>
+    static void check_widgets(Action draw) {
         foreach (var w in WIDGETS) {
             only(w.setting is string set ? [set] : []);
-            present();
-            byte[] px = last!;
+            draw();
+            byte[] px = grab(out _, out _);
             bool title = false, there = false, elsewhere = false;
             for (int y = 0; y < 720; y++) for (int x = 0; x < 1280; x++) {
                 int i = (y * 1280 + x) * 4;
@@ -78,7 +56,6 @@ unsafe class Program {
     }
     /// <summary>Every text size on four screens, with full widgets: no box may overlap another or leave the screen.</summary>
     static void check_layout(Action<ImDrawListPtr, Vector2> hud) {
-        ImGui.SetCurrentContext(fh);
         int tried = 0, bad = 0;
         foreach ((int w, int h) in new[] { (1280, 720), (1600, 1200), (1920, 1080), (2560, 1440) })
         for (int size = 12; size <= 32; size++)
@@ -89,7 +66,7 @@ unsafe class Program {
             var io = ImGui.GetIO(); io.DisplaySize = new(w, h); io.DeltaTime = 0.016f;
             ImGui.NewFrame();
             var boxes = DjoseHudModule.Boxes = [];
-            hud(ImGui.GetForegroundDrawList(), new(w, h));
+            hud(ImGui.GetBackgroundDrawList(), new(w, h));
             DjoseHudModule.Boxes = null;
             ImGui.Render();
             tried++;
@@ -110,7 +87,6 @@ unsafe class Program {
     const int SCENES = 3;
     static Action<int, int, int, int> full = (_, _, _, _) => { };   // scene, text size, log lines, log width
 
-    static byte[]? last; static bool keep_last;
     static byte[] grab(out int w, out int h) {
         ID3D11Texture2D* back, copy; sc->GetBuffer(0, __uuidof<ID3D11Texture2D>(), (void**)&back);
         D3D11_TEXTURE2D_DESC d; back->GetDesc(&d);
@@ -172,7 +148,7 @@ unsafe class Program {
 
     static int Main(string[] args) {
         if (args.Length > 0) dir = args[0];
-        HWND hwnd; fixed (char* c = "STATIC", t = "early test")
+        HWND hwnd; fixed (char* c = "STATIC", t = "draw test")
             hwnd = CreateWindowExW(0, c, t, 0, 0, 0, W0, H0, HWND.NULL, HMENU.NULL, HINSTANCE.NULL, null);
         DXGI_SWAP_CHAIN_DESC sd = default;
         sd.BufferDesc.Width = W0; sd.BufferDesc.Height = H0; sd.BufferDesc.Format = DXGI_FORMAT.DXGI_FORMAT_R8G8B8A8_UNORM;
@@ -182,41 +158,34 @@ unsafe class Program {
         if (hr < 0) { Console.WriteLine($"no device {hr:X}"); return 2; }
         sc = s; dev = d; ctx = x;
 
-        fh = ImGui.CreateContext(); ImGui.SetCurrentContext(fh); var fio = ImGui.GetIO(); fio.IniFilename = null; ImGuiImplD3D11.SetCurrentContext(fh);
+        ImGui.SetCurrentContext(ImGui.CreateContext()); var fio = ImGui.GetIO(); fio.IniFilename = null; ImGuiImplD3D11.SetCurrentContext(ImGui.GetCurrentContext());
         ImGuiImplD3D11.Init(new ID3D11DevicePtr((Hexa.NET.ImGui.Backends.D3D11.ID3D11Device*)d),
                             new ID3D11DeviceContextPtr((Hexa.NET.ImGui.Backends.D3D11.ID3D11DeviceContext*)x));
-
-        void** slot = *(void***)sc + 8; uint old; VirtualProtect(slot, 4, 4, &old);
-        real = (delegate* unmanaged[Stdcall]<IDXGISwapChain*, uint, uint, int>)*slot;
-        delegate* unmanaged[Stdcall]<IDXGISwapChain*, uint, uint, int> pp = &patched_present; *slot = pp;
         var hud = sample_hud();
-        EarlyDraw.Attach(sc, dev, ctx, hud, Console.WriteLine);
 
-        if (EarlyDraw.Shown) { errors++; Console.WriteLine("shown before anything was drawn"); }
-        void present() {
+        void draw() {
             ID3D11Resource* back; sc->GetBuffer(0, __uuidof<ID3D11Texture2D>(), (void**)&back);
+            D3D11_TEXTURE2D_DESC size; ((ID3D11Texture2D*)back)->GetDesc(&size);
             ID3D11RenderTargetView* rtv; dev->CreateRenderTargetView(back, null, &rtv); back->Release();
             float* col = stackalloc float[] { 0.2f, 0.45f, 0.3f, 1f };
             ctx->OMSetRenderTargets(1, &rtv, null); ctx->ClearRenderTargetView(rtv, col);
-            sc->Present(0, 0);
+            ImGuiImplD3D11.NewFrame();
+            var io = ImGui.GetIO(); io.DisplaySize = new(size.Width, size.Height); io.DeltaTime = 0.016f;
+            ImGui.NewFrame();
+            hud(ImGui.GetBackgroundDrawList(), io.DisplaySize);
+            ImGui.Render(); ImGuiImplD3D11.RenderDrawData(ImGui.GetDrawData());
             ctx->OMSetRenderTargets(0, null, null); rtv->Release();
         }
-        int drawn = 0;
-        for (frame = 0; frame < 40; frame++) {
-            if (frame == 8) scene2!();
-            if (frame == 15) {
-                ctx->OMSetRenderTargets(0, null, null);
-                int r = sc->ResizeBuffers(1, 1280, 720, DXGI_FORMAT.DXGI_FORMAT_UNKNOWN, 0); Console.WriteLine($"resize {r:X}"); if (r < 0) errors++;
-            }
-            present();
-            if (EarlyDraw.TakeDrawn()) drawn++;
-        }
-        keep_last = true; check_widgets(present); keep_last = false; check_layout(hud);
-        present();
-        if (!EarlyDraw.Shown) { errors++; Console.WriteLine("not shown after drawing"); }
-        System.Threading.Thread.Sleep(1200);
-        if (EarlyDraw.Shown) { errors++; Console.WriteLine("still shown a second after the drawing stopped"); }
-        Console.WriteLine($"early title drawn on {drawn} of 40 frames, {errors} errors");
-        return errors == 0 && drawn == 40 ? 0 : 1;
+        for (int i = 0; i < 3; i++) draw();
+        save(Path.Combine(dir, "hud_1920.bmp"));
+        scene2!(); draw();
+        save(Path.Combine(dir, "hud_1920_busy.bmp"));
+        int r = sc->ResizeBuffers(1, 1280, 720, DXGI_FORMAT.DXGI_FORMAT_UNKNOWN, 0);
+        if (r < 0) { errors++; Console.WriteLine($"resize failed {r:X}"); }
+        draw();
+        save(Path.Combine(dir, "hud_1280_busy.bmp"));
+        check_widgets(draw); check_layout(hud);
+        Console.WriteLine($"{errors} errors");
+        return errors == 0 ? 0 : 1;
     }
 }

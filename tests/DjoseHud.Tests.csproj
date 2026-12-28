@@ -1,5 +1,5 @@
 <!-- Unit tests for everything that does not need the game: attempts, turbo, dialogue, files and what each widget shows.
-     The drawing is checked by tools/earlytest. -->
+     The drawing is checked by tools/drawtest. -->
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <TargetFramework>net11.0</TargetFramework>

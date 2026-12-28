@@ -1,4 +1,4 @@
-<!-- Runs src/early.cs in a small window, outside the game, with stand-ins for OBS (copies the picture first) and Fahrenheit. -->
+<!-- Draws the real HUD (src/hud.cs) in a hidden window, outside the game. -->
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>Exe</OutputType>

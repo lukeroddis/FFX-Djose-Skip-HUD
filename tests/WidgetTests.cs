@@ -1,6 +1,6 @@
 namespace DjoseHud.Tests;
 
-/// <summary>What each widget shows.  (The drawing itself: tools/earlytest.)</summary>
+/// <summary>What each widget shows.  (The drawing itself: tools/drawtest.)</summary>
 public class WidgetTests {
     // ---- frame bars ----
     private static BarsState Bars(long now, long? start = 26, long? run = 25, long? hold = null, long? script = null, int stay = 0,
