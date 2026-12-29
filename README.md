@@ -131,6 +131,8 @@ If the game crashed, please wait a minute for Fahrenheit to finish writing its c
 ### 2. Known Issues
 
 - Settings menu is only in English currently.
+- Frame Widget may not work correctly with 2x/4x speedup
+- Show Spin and Stay text on Frame Widget when the number of frames for each is very small
 
 ## 🛠️ Development
 
