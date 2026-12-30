@@ -3,7 +3,7 @@
 The version shows in the HUD's title, at the top of every log, in the sessions file and in
 Fahrenheit's mod list. The middle number goes up for new features, the last one for fixes. 1.0.0 will be the first release.
 
-## 0.4.2 (not released yet)
+## 0.4.2 (2026-12-30)
 
 - The W3 line in the log is green only when the Hold was right and the chocobo is exactly as far behind Clasko as it should be:
   12.8 u from X, 13.8 u from X-1. Otherwise it is grey. Before, a Hold one frame too long from X could still show it in green

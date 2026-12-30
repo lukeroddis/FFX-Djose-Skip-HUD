@@ -26,7 +26,7 @@ It is a mod for the [Fahrenheit](https://github.com/fahrenheit-crew/fahrenheit) 
 
 1. Install [Fahrenheit](https://github.com/fahrenheit-crew/fahrenheit/blob/main/docs/guides/guide-install.md), following their instructions for setting up.
 2. *Optional:* To launch from Steam (e.g. to use their Turbo), `Games -> Add a Non-Steam Game to My Library -> Browse` for the `fhstart` executable.
-3. Download the latest zip (e.g. `djosehud_v0.4.1.zip`) from the [Releases](https://github.com/lukeroddis/FFX-Djose-Skip-HUD/releases) page.
+3. Download the latest zip (e.g. `djosehud_v0.4.2.zip`) from the [Releases](https://github.com/lukeroddis/FFX-Djose-Skip-HUD/releases) page.
 4. Launch Fahrenheit `fhstart` (from Steam if applicable), use the `Mods > Install Mod` command to install the zip you downloaded
 5. *Optional:* Install the [Extra Fixes and Patches](https://github.com/fahrenheit-crew/fh-mods-efp/releases/) mod in the same way. This enables a Soft Reset feature to allow for logging multiple attempts in one session.
 6. Check the Enabled box for Djose Skip Practice HUD, and launch Final Fantasy X.
