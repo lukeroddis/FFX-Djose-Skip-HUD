@@ -40,12 +40,13 @@ public sealed unsafe partial class DjoseHudModule : FhModule {
     private uint       _frame;
     private int        _attempt = 1;
     private bool       _on_map;
-    private long       _extra_steps, _missed;
+    private long       _extra_steps, _missed;   // the clock's, for the drawing
 
     // game loop only
-    private bool    _have_last;
-    private uint    _last_counter;
-    private Vector2 _last_tid, _last_crus;
+    private readonly StepClock _clock = new();
+    private int     _speed;                      // since when, below
+    private long    _speed_step;
+    private uint    _speed_counter;
     private int     _last_battle = -1;
     private string  _settings_logged = "";
 
@@ -67,7 +68,7 @@ public sealed unsafe partial class DjoseHudModule : FhModule {
     }
 
     private void on_event(long step, string text, EvKind kind) {
-        long f = step - _extra_steps;   // the game's own frame counter
+        long f = step - _clock.Extra;   // the game's own frame counter
         _gate.Add(text.StartsWith("---") ? text : $"f{f}  attempt {_det.Number}  {text}", hud_shown);
         lock (_lock) {
             _log.Add((f, text, kind));
@@ -137,53 +138,65 @@ public sealed unsafe partial class DjoseHudModule : FhModule {
             if (_last_battle != -1) _det.Battle(battle);
             _last_battle = battle;
         }
-        if (battle != 0) { _have_last = false; turbo_break(); return; }
+        if (battle != 0) { _clock.Lost(); turbo_break(); return; }
 
+        int menu = 0;   // one bit for each flag that is on
+        for (int i = 0; i < Djose.MENUS.Length; i++) if (FhUtil.get_at<int>(Djose.MENUS[i]) != 0) menu |= 1 << i;
         if (read_scene() is not Scene now) {
-            _det.Lost(); _have_last = false; turbo_break();
+            if (menu != 0 && _on_map) { _clock.Pause(counter); turbo_break(); return; }   // only hidden behind the menu
+            _det.Lost(); _clock.Lost(); turbo_break();
             lock (_lock) { _frame = counter; _on_map = false; _snaps.Clear(); }
             return;
         }
         int speed = FhUtil.get_at<byte>(Djose.GAME_SPEED);
-        if (!new_step(counter, now.at, speed)) return;
+        long extra = _clock.Extra, jumps = _clock.Jumps, paused = _clock.Paused;
+        bool ran = _clock.Step(counter, FhUtil.get_at<int>(Djose.STEPS_LEFT), speed, menu != 0, now.at);
+        pause_note(counter, menu, ran);
+        if (_clock.Paused > paused) turbo_break();
+        if (!ran) return;
+        if (_clock.Extra > extra && speed == 0) _logger.Info($"f{counter}  the game ran an extra step on this frame (counted)");
+        if (_clock.Jumps > jumps) _logger.Info($"f{counter}  frame counter jumped, {_clock.Paused - paused} frames left out");
 
         string settings = _settings.Describe();
         if (settings != _settings_logged) { _settings_logged = settings; _logger.Info($"settings: {settings}"); }
 
-        long step = counter + _extra_steps;
-        _det.GameSpeed(speed);
+        long step = counter + _clock.Extra;
+        speed_note(counter, step, speed);
         _det.Update(step, now.at.tid, now.at.crus, now.at.crot, now.prio, now.at.choco, now.at.clasko, now.btn, now.at.elma);
         turbo_step(step, speed);
 
         BarsState? bars = _det.Bars;
         lock (_lock) {
-            _frame = counter; _on_map = true; _bars = bars;
+            _frame = counter; _on_map = true; _bars = bars; _extra_steps = _clock.Extra; _missed = _clock.Jumps;
             _snaps.Add(now.at);
             if (_snaps.Count > TRAIL + 1) _snaps.RemoveAt(0);
             _closeups = _timer.Step(_det.Number, step, _snaps, bars);
         }
     }
 
-    /// <summary>
-    ///     Counts game steps: the frame counter, plus a step whenever the main loop ran again with movement but no new
-    ///     count.  False: nothing happened (paused, a menu), or the PC Booster's speed-up, which runs 2 or 4 steps per count.
-    /// </summary>
-    private bool new_step(uint counter, in Snap now, int speed) {
-        if (_have_last) {
-            uint d = counter - _last_counter;
-            if (d == 0) {
-                bool stirred = Vector2.Distance(now.tid, _last_tid) > 0.05f || Vector2.Distance(now.crus, _last_crus) > 0.05f;
-                if (!stirred || speed != 0) return false;
-                _extra_steps++;
-                _logger.Info($"f{counter}  the game ran an extra step on this frame (counted)");
-            }
-            else if (d is > 1 and < 1000) {   // loads and menus, mostly
-                _missed++;
-                if (_settings.show_debug.get()) _logger.Info($"f{counter}  frame counter jumped by {d}");
-            }
+    /// <summary>With the speed-up on: how many steps were counted, for the log when it goes off.  It should be 2 or 4 a frame.</summary>
+    private void speed_note(uint counter, long step, int speed) {
+        if (speed == _speed) return;
+        if (_speed != 0) _logger.Info($"f{counter}  speed-up x{1 << _speed} until here: {step - _speed_step} steps in {counter - _speed_counter} frames");
+        if (speed != 0) _logger.Info($"f{counter}  speed-up x{1 << speed} from here");
+        _speed = speed; _speed_step = step; _speed_counter = counter;
+    }
+
+    private int  _menu;            // the flags seen in this pause
+    private uint _menu_since;
+    private long _menu_paused, _menu_ran;
+    /// <summary>One line in the log for every pause: how long, how much was left out, and which flags were on.</summary>
+    private void pause_note(uint counter, int menu, bool ran) {
+        if (menu != 0) {
+            if (_menu == 0) { _menu_since = counter; _menu_paused = _clock.Paused; _menu_ran = 0; }
+            _menu |= menu;
+            if (ran) _menu_ran++;
         }
-        _have_last = true; _last_counter = counter; _last_tid = now.tid; _last_crus = now.crus;
-        return true;
+        else if (_menu != 0) {
+            _logger.Info($"f{counter}  paused since f{_menu_since}: {_clock.Paused - _menu_paused} frames left out, {_menu_ran} counted (flags {_menu})");
+            if ((_menu & 2) != 0) _det.Paused();   // the pause only: the triangle and Escape menus cost the race nothing
+            _menu = 0;
+        }
     }
 
     // ---- the sessions file (sessions.cs) ----

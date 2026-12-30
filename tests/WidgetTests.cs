@@ -42,6 +42,17 @@ public class WidgetTests {
     }
 
     [Fact]
+    public void Bars_after_a_pause_in_the_Hold() {
+        BarsState s = Bars(400, 23, 26, 132, 183, 1) with { Pauses = 1 };
+        BarsView  v = BarsView.From(s)!;
+        Assert.Equal("Talk 23=23 | Run 26=26 | Pause 1=1 | Hold 132=132", Labels(v.Tidus));
+        Assert.Equal((182L, "X needs Hold 132"), v.Target!.Value);
+        Assert.Equal(["Chocobo held 132 frames (X needs 132)", "Correct Hold"], v.Verdict.Select(l => l.Text));
+        v = BarsView.From(s with { Now = 1100, Hold = null, Script = null, Pauses = 2 })!;   // while it grows
+        Assert.Equal("Talk 23=23 | Run 26=26 | Pause 2=2 | Hold 49=49", Labels(v.Tidus));
+    }
+
+    [Fact]
     public void Bars_right_Hold_can_still_fail_at_the_Priest() {
         BarsView v = BarsView.From(Bars(700, hold: 132, result: "FAIL: Priest position"))!;
         Assert.Equal([Col.GREEN, Col.GREEN, Col.RED], v.Verdict.Select(l => l.Col));

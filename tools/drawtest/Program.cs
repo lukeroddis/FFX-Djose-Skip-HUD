@@ -84,6 +84,32 @@ unsafe class Program {
         errors += bad;
         Console.WriteLine($"{(bad == 0 ? "ok  " : "FAIL")} nothing overlaps: {tried} layouts, {bad} bad");
     }
+    static Action<long, int> spin = (_, _) => { };   // the bars at the moment he lets go, after this Spin and Stay
+
+    /// <summary>Every Spin, with and without a Stay: its text must be under the Crusader's bar.</summary>
+    static void check_spin(Action draw) {
+        string missing = "";
+        only(["show_bars"]);
+        for (int stay = 0; stay <= 1; stay++)
+        for (int n = 1; n <= 30; n++) {
+            spin(n, stay);
+            var boxes = DjoseHudModule.Boxes = [];
+            draw();
+            DjoseHudModule.Boxes = null;
+            var box = boxes.MaxBy(q => q.max.Y - q.min.Y);   // the title is the other one
+            byte[] px = grab(out int w, out _);
+            float k = (box.max.Y - box.min.Y) / 176f;        // no verdict yet: the box is 176 high
+            int lit = 0;
+            for (int y = (int)(box.min.Y + 149 * k); y < box.min.Y + 165 * k; y++) for (int x = (int)box.min.X + 4; x < box.max.X - 4; x++) {
+                int i = (y * w + x) * 4;
+                if (px[i] > 140 && px[i + 1] > 140 && px[i + 2] > 140) lit++;
+            }
+            if (lit < 30) missing += $" {n}{(stay > 0 ? "+1" : "")}";
+            if (n is 1 or 8 or 10 or 14 or 19 or 25) save(Path.Combine(dir, $"spin_{stay}_{n:00}.bmp"));
+        }
+        if (missing != "") errors++;
+        Console.WriteLine(missing == "" ? "ok   Spin is written under the bar at every length" : "FAIL no Spin text under the bar at Spin (+ Stay)" + missing);
+    }
     const int SCENES = 3;
     static Action<int, int, int, int> full = (_, _, _, _) => { };   // scene, text size, log lines, log width
 
@@ -136,10 +162,11 @@ unsafe class Program {
             Set("_closeups", scene == 0 ? new[] { crus } : scene == 1 ? new[] { w3, tid } : new[] { crus, w3, tid });
             Set("_log", Enumerable.Range(0, 30).Select(i => ((long)i, "Talk on X-1: 44 left, 7.0 u away, 1-line text, Talk 26", EvKind.Talk)).ToList());
         };
+        spin = (n, stay) => Set("_bars", new BarsState(5000, 5000 + Djose.PRAY + n + stay, 26, 26, null, Djose.PRAY + n + stay, stay, "X-1", null, false, false, false));
         // a second, busier moment for the later frames: a failed attempt, every close-up, the debug line, no turbo seen yet
         scene2 = () => {
             Set("_kinds", new[] { 0, 0, 1, 0, 0, 0, 0 });
-            Set("_bars", new BarsState(5000, 5190, 26, 25, 134, 185, 1, "X", "FAIL: Hold too long", false, false, false));
+            Set("_bars", new BarsState(5000, 5190, 26, 25, 134, 186, 1, "X", "FAIL: Hold too long", false, false, false, Pauses: 1));
             Set("_turbo_stats", new TurboStats(null, 0, 0, [], [], [0, 0, 0]));
             Set("_closeups", new Closeup[] { new(Area.Crusader, new(-80, 0), 90f, 0.5f), new(Area.W3, Djose.W3, 70f, 1f), new(Area.Tidus, new(430, 660), 56f, 1f) });
         };
@@ -184,7 +211,7 @@ unsafe class Program {
         if (r < 0) { errors++; Console.WriteLine($"resize failed {r:X}"); }
         draw();
         save(Path.Combine(dir, "hud_1280_busy.bmp"));
-        check_widgets(draw); check_layout(hud);
+        check_widgets(draw); check_spin(draw); check_layout(hud);
         Console.WriteLine($"{errors} errors");
         return errors == 0 ? 0 : 1;
     }

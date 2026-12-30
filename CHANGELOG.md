@@ -3,6 +3,20 @@
 The version shows in the HUD's title, at the top of every log, in the sessions file and in
 Fahrenheit's mod list. The middle number goes up for new features, the last one for fixes. 1.0.0 will be the first release.
 
+## 0.4.2 (not released yet)
+
+- The W3 line in the log is green only when the Hold was right and the chocobo is exactly as far behind Clasko as it should be:
+  12.8 u from X, 13.8 u from X-1. Otherwise it is grey. Before, a Hold one frame too long from X could still show it in green
+- With the game in Chinese, Hold 131 from X was called "Correct Hold" in green, under a red "Chocobo held 131 frames (X needs
+  132)". It is a frame too short, as in every language, and now says so. The result and the session chart had the same mistake
+- The Frame Widget always writes "Spin" with its number under the Crusader's bar. From 7 frames up it was mostly a bare number inside
+  the bar, and after a Stay a long Spin was not written at all
+- With the PC Booster's 2x or 4x speed-up on, every step the game runs is counted. Before, only one step in 2 or 4 was, so Hold, Spin,
+  the W3 distance and the pincer came out wrong, and with them the reason for a fail. The "not valid" messages are gone
+- Time spent paused or in the triangle or Escape menu is left out of every count. Each pause during the Hold makes it a frame shorter, so
+  "Pause" now has its own block in the Frame Widget, after Talk and Run, and its number in the log. The menus change nothing
+- Removed the Japanese and Chinese language files, which were copies of the English one
+
 ## 0.4.1 (2026-12-28)
 
 - An encounter while Clasko and the chocobo turn at W3 (or at W2) ruins the race even with the right Hold. The log now says so when

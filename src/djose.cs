@@ -16,6 +16,10 @@ internal static class Djose {
     public const nint   FRAME_COUNTER    = 0x88FBAC;  // uint, +1 per game logic frame
     public const nint   BATTLE_STATE     = 0xD2A8E0;  // byte, 0 on the field
     public const nint   GAME_SPEED       = 0x8E82B4;  // byte, 0 normal, 1 = x2, 2 = x4 (PC Booster)
+    public const nint   STEPS_LEFT       = 0xEFB808;  // int, steps the main loop still has to run in this frame
+    // ints, not 0 while the field stands still: the triangle menu, the pause, and one more the main loop checks with them.
+    // The Escape menu sets none: the main loop stops, and the frame counter has jumped when it goes on
+    public static readonly nint[] MENUS      = [0xF40824, 0xF40828, 0xF4082C];
     public const ushort TIDUS_ID         = 0x0001;
     public const ushort CRUSADER_ID      = 0x2082;    // the purple Crusader
     public const int    CRUSADER_WORKER  = 10;        // script worker w0A
@@ -40,16 +44,13 @@ internal static class Djose {
     public static readonly Dictionary<string, int> RUN       = new() { ["X"] = 25, ["X-1"] = 26 };
     public static readonly Dictionary<string, int> SUCCESS_N = new() { ["X"] = 132, ["X-1"] = 136 };
 
-    // What each Hold gives, by spot.  Too short: the chocobo gets ahead; too long: it falls behind Clasko.
+    // What each Hold gives, by spot, the same in every language.  Too short: the chocobo gets ahead; too long: it falls behind Clasko.
     static readonly HoldResult RIGHT = new(Kind.Success, "right"), TOO_SHORT = new(Kind.HoldShort, "Hold too short"),
                                TOO_LONG = new(Kind.HoldLong, "Hold too long"), UNTESTED = new(Kind.Other, "untested");
     static readonly Dictionary<string, Dictionary<int, HoldResult>> RESULTS = new() {
         ["X"]   = new() { [130] = TOO_SHORT, [131] = TOO_SHORT, [132] = RIGHT, [133] = TOO_LONG, [134] = TOO_LONG, [135] = TOO_LONG },
         ["X-1"] = new() { [135] = TOO_SHORT, [136] = RIGHT, [137] = TOO_LONG },
         ["X-2"] = new() { [132] = TOO_SHORT, [133] = UNTESTED, [134] = new(Kind.HoldLong, "Hold probably too long") },
-    };
-    static readonly Dictionary<string, Dictionary<string, Dictionary<int, HoldResult>>> RESULTS_LANG = new() {
-        ["ch"] = new() { ["X"] = new() { [130] = UNTESTED, [131] = new(Kind.Success, "right (tentative)"), [132] = RIGHT } },
     };
     static readonly Dictionary<string, Dictionary<string, int>> RUN_LANG = new() { ["ch"] = new() { ["X"] = 26 } };
 
@@ -59,6 +60,8 @@ internal static class Djose {
     public const ushort CHOCO = 0x5033, LEAD = 0x20E5, ELMA = 0x20E4;   // chocobo, Clasko, Elma
     public static readonly Vector2 W3 = new(212.109f, 506.889f); // where Clasko's and the chocobo's routes join
     public static readonly (double lo, double hi) W3_OK  = (12.0, 14.2);
+    // With the right Hold the distance at W3 is the same every time.  One a frame off can be inside W3_OK too (13.2 u from X).
+    public static readonly Dictionary<string, double> W3_EXACT = new() { ["X"] = 12.8, ["X-1"] = 13.8 };
     public static readonly (int lo, int hi)       GAP_OK = (6, 7);
     public const int    SPOT_FRAMES_BEFORE = 6;
     // A battle puts everyone back a frame but leaves them facing the way they had already turned, so whoever is in a corner cuts it.
@@ -177,9 +180,7 @@ internal static class Djose {
     /// <summary>What this Hold gives from this spot; null if nothing is known about the spot.</summary>
     public static HoldResult? Result(string spot, long hold) {
         int n = (int)hold;
-        if (Lang != null && RESULTS_LANG.TryGetValue(Lang, out var l) && l.TryGetValue(spot, out var ls) && ls.TryGetValue(n, out var r1))
-            return r1;
-        if (RESULTS.TryGetValue(spot, out var s) && s.TryGetValue(n, out var r2)) return r2;
+        if (RESULTS.TryGetValue(spot, out var s) && s.TryGetValue(n, out var r)) return r;
         // further off than the table: the same fail, only worse
         return SUCCESS_N.TryGetValue(spot, out int target) ? n < target ? TOO_SHORT : TOO_LONG : null;
     }

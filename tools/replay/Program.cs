@@ -51,7 +51,6 @@ foreach (var c in LastPerFrame()) {
     var crus = new Vector2(float.Parse(F("cx"), inv), float.Parse(F("cz"), inv));
     float crot = float.Parse(F("crot"), inv);
     int prio = F("w_prio") == "" ? 0 : int.Parse(F("w_prio"), inv);
-    if (F("speed") != "") det!.GameSpeed(int.Parse(F("speed"), inv));
     Vector2? choco = null, lead = null, elma = null;   // first of each in 'others' (id:x:z;...), as the logger takes them
     foreach (var item in F("others").Split(';', StringSplitOptions.RemoveEmptyEntries)) {
         var q = item.Split(':'); int id = Convert.ToInt32(q[0], 16);

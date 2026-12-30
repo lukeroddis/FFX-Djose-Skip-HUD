@@ -49,18 +49,21 @@ internal sealed record BarsView(long Frames, string? Spot, Segment[] Tidus, Segm
         long  e     = Math.Max(0, s.Now - s.Talk);
         long  talk  = Up(e, s.Start);
         long  run   = !s.Still ? Up(e - s.Start ?? 0, s.Run) : 0;
-        long  hold  = Up(e - s.Start - s.Run ?? 0, s.Hold);
-        long? total = s.Script ?? s.Start + s.Run + s.Hold;   // both bars end on his release
+        long  since = Math.Max(0, e - s.Start - s.Run ?? 0);   // the trigger
+        long  pause = Math.Min(since, s.Pauses);               // a frame off the Hold for each: its own block, so the Hold to reach stays the same
+        long  hold  = Up(since - pause, s.Hold);
+        long? total = s.Script ?? s.Start + s.Run + s.Pauses + s.Hold;   // both bars end on his release
         long? spins = total - Djose.PRAY - s.Stay;
         long  spin  = Up(e - Djose.PRAY, spins);
         long  stay  = Up(e - Djose.PRAY - spins ?? 0, s.Stay);
         int?  need  = Djose.SUCCESS_N.TryGetValue(s.Spot, out int n) ? n : null;
 
         Segment[] tidus = [new(talk, s.Unknown ? Col.TIDUS_DIM : Col.TIDUS, s.Unknown ? "Talk ?" : $"Talk {talk}"),
-                           new(run, Col.TIDUS_RUN, $"Run {run}"), new(hold, Col.CHOCO, $"Hold {hold}")];
+                           new(run, Col.TIDUS_RUN, $"Run {run}"),
+                           .. pause > 0 ? [new(pause, Col.WHITE, $"Pause {pause}")] : Array.Empty<Segment>(), new(hold, Col.CHOCO, $"Hold {hold}")];
         Segment[] crusader = [new(Up(e, Djose.PRAY), Col.CRUS, $"Pray {Up(e, Djose.PRAY)}"), new(spin, Col.CRUS_SPIN, stay > 0 ? "" : $"Spin {spin}"),
                               new(stay, Col.CRUS_STAY, stay > 0 ? $"Spin {spin} + Stay {stay}" : "")];
-        (long, string)? target = s.Start + s.Run + need is long at ? (at, $"{s.Spot} needs Hold {need}") : null;
+        (long, string)? target = s.Start + s.Run + s.Pauses + need is long at ? (at, $"{s.Spot} needs Hold {need}") : null;
 
         List<Line> verdict = [];
         if (s.Hold is long held && e >= total) {

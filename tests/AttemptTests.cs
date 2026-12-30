@@ -8,10 +8,10 @@ public class AttemptTests {
     }
 
     [Theory]
-    [InlineData(0, 25, 132)]
-    [InlineData(-1, 26, 136)]
-    public void Success(int stop, int run, int hold) {
-        Sim s = Sim.Setup(stop, run: run).Hold(hold).Carried();
+    [InlineData(0, 25, 132, 12.8)]
+    [InlineData(-1, 26, 136, 13.8)]
+    public void Success(int stop, int run, int hold, double w3) {
+        Sim s = Sim.Setup(stop, run: run).Hold(hold, w3).Carried();
         Ends(s, Kind.Success, "SUCCESS");
         string spot = stop == 0 ? "X" : "X-1";
         Assert.Equal([
@@ -19,12 +19,26 @@ public class AttemptTests {
             $"Talk on {spot}: 20° left, 7.0 u away, 1-line text, Talk 26",
             $"Trigger: Talk 26, Run {run}",
             $"Hold {hold}: right  (Spin {26 + run + hold - Djose.PRAY}, Stay 0)",
-            "W3: chocobo 13 u behind Clasko (needs 12.0-14.2 behind)",
+            FormattableString.Invariant($"W3: chocobo {w3} u behind Clasko ({spot} needs {w3})"),
             "At the Priest 440 frames after the trigger",
             "Priest position: good (2.0 u past the Priest, 8.5 u right)",
             "Pincer: chocobo 7 frames after Clasko (needs 6-7 after)",
             "RESULT: SUCCESS"], s.Log.Select(l => l.t));
         Assert.All(s.Log.Where(l => l.t.StartsWith("Hold") || l.t.StartsWith("W3") || l.t.StartsWith("P") || l.t.StartsWith("RESULT")), l => Assert.Equal(EvKind.Good, l.k));
+    }
+
+    [Theory]
+    [InlineData(0, 132, 12.8, true)]
+    [InlineData(-1, 136, 13.8, true)]
+    [InlineData(0, 133, 13.2, false)]    // a frame too long, though close to the right distance
+    [InlineData(0, 133, 12.8, false)]    // the right distance, but not the right Hold
+    [InlineData(0, 132, 13.8, false)]    // right from X-1, not from X
+    [InlineData(-1, 135, 10.5, false)]
+    [InlineData(0, 131, -3.0, false)]
+    [InlineData(-2, 133, 12.8, false)]   // no Hold is known to work from X-2
+    public void W3_is_green_only_for_the_exact_formation(int stop, int hold, double w3, bool green) {
+        Sim s = Sim.Setup(stop).Hold(hold, w3).Stuck();
+        Assert.Equal(green ? EvKind.Good : EvKind.Info, s.Log.Last(l => l.t.StartsWith("W3")).k);
     }
 
     [Theory]
@@ -399,21 +413,81 @@ public class AttemptTests {
     public void Unusual_Run_is_pointed_out() => Assert.Contains("Trigger: Talk 26, Run 28 (usually 25 from X)", Sim.Setup(0, run: 28).Text);
 
     // ---- the PC Booster's speed-up ----
-    [Fact]
-    public void Speed_up_after_the_trigger() {
-        Sim s = Sim.Setup(0); s.Det.GameSpeed(0); s.Det.GameSpeed(1); s.Det.GameSpeed(1);
-        s.Hold(132).Carried();
-        Assert.Single(s.Log, l => l.t == "Game speed x2: this attempt's Hold count is not valid");
-        Assert.Equal("RESULT: SUCCESS [speed-up on: Hold not valid]", s.Last("RESULT"));
-        Assert.Equal("SUCCESS [speed-up]", s.Det.Bars!.Value.Result);
+    /// <summary>The same attempt at normal speed and sped up from some point: every number and verdict must be the same.</summary>
+    [Theory]
+    [InlineData(1, 0)] [InlineData(1, 1)] [InlineData(1, 2)] [InlineData(1, 3)]
+    [InlineData(2, 0)] [InlineData(2, 1)] [InlineData(2, 2)] [InlineData(2, 3)]
+    public void Speed_up_changes_no_number(int speed, int from) {
+        foreach ((int stop, int hold, double w3, int gap) in new[] { (0, 132, 12.8, 7), (-1, 136, 13.8, 6), (0, 133, 13.2, 5), (-1, 137, 14.5, 11), (-1, 135, 10.5, -9) }) {
+            Sim Play(int sp) {
+                Sim s = new Sim().WalkTo(stop);
+                if (from == 0) s.Speed = sp;                                     // before the talk
+                s.Talk().Cross(stop == 0 ? 25 : 26);
+                if (from == 1) s.Speed = sp;                                     // just after the trigger
+                s.StartRace(w3, gap).To(61);
+                if (from == 2) s.Speed = sp;                                     // while the chocobo is held
+                s.Hold(hold, w3, gap).To(hold + 7);
+                if (from == 3) s.Speed = sp;                                     // after he lets go
+                return s.Stuck();
+            }
+            Sim normal = Play(0), fast = Play(speed);
+            Assert.Equal(normal.Log, fast.Log);
+            Assert.Equal(normal.Results, fast.Results);
+            Assert.True(fast.Clock.Extra > 100);
+        }
+    }
+
+    // ---- the pause and the menus ----
+    /// <summary>Paused at every stage of an attempt: no number may change, however long it takes and whatever the speed.</summary>
+    [Theory]
+    [InlineData(0, true, true)] [InlineData(2, true, true)]
+    [InlineData(0, true, false)]     // the main loop stands still meanwhile
+    [InlineData(0, false, false)]    // and nothing says it is a pause
+    public void Pausing_changes_no_number(int speed, bool flag, bool loop) {
+        foreach ((int stop, int hold, double w3, int gap) in new[] { (0, 132, 12.8, 7), (-1, 137, 14.5, 11) }) {
+            Sim Play(bool pause) {
+                Sim s = new Sim().WalkTo(stop).Talk().Cross(stop == 0 ? 25 : 26);
+                s.Speed = speed;
+                s.StartRace(w3, gap);
+                void Hold(int until) { while (s.Step < s.TrigAt + until) s.Tick(7, 1.3f); }
+                foreach (int at in new[] { 60, 100 }) { Hold(at); if (pause) s.Pause(300, 1.3f, flag, loop); }
+                Hold(104);
+                s.Hold(hold, w3, gap);
+                foreach (int at in new[] { 170, 355, 450, 495, 600 }) { s.To(at); if (pause) s.Pause(300, flag: flag, loop: loop); }
+                return s.Stuck();
+            }
+            Sim straight = Play(false), paused = Play(true);
+            Assert.Equal(straight.Log, paused.Log);
+            Assert.Equal(straight.Results, paused.Results);
+            Assert.Equal(7 * 300, paused.Clock.Paused);
+        }
+    }
+
+    [Theory]
+    [InlineData(132, 1, "Hold 131: 1 too short (X needs 132)")]
+    [InlineData(133, 1, "Hold 132: right")]
+    [InlineData(134, 2, "Hold 132: right")]
+    public void A_pause_in_the_Hold_costs_a_frame(int hold, int pauses, string says) {
+        Sim s = new Sim().WalkTo(0).Talk();
+        s.Det.Paused();                                   // before the trigger: nothing
+        s.Cross(25);
+        for (int i = 0; i < pauses; i++) s.Det.Paused();
+        s.Hold(hold);
+        s.Det.Paused();                                   // after his release: nothing
+        s.To(700);
+        Assert.StartsWith(says, s.Last("Hold"));
+        Assert.EndsWith($", Pause {pauses})", s.Last("Hold"));
+        Assert.Equal(pauses, s.Det.Bars!.Value.Pauses);
+        Sim t = s.Stuck();
+        if (says.EndsWith("right")) Assert.DoesNotContain(Kind.HoldShort, t.Results);
+        else { Assert.Equal([Kind.HoldShort], t.Results); Assert.Contains("Hold too short: 131, X needs 132", t.Text); }
     }
 
     [Fact]
-    public void Speed_up_before_the_trigger() {
-        Sim s = new Sim().WalkTo(0).Talk(); s.Det.GameSpeed(2);
-        s.Cross(25).Hold(132).Carried();
-        Assert.Contains("[speed-up on: counts not valid]", s.Last("Trigger"));
-        Assert.Equal("RESULT: SUCCESS [speed-up on: Talk, Run and Hold not valid]", s.Last("RESULT"));
+    public void A_menu_flag_is_not_believed_while_someone_moves() {
+        StepClock c = new();
+        for (uint i = 1; i <= 50; i++) Assert.True(c.Step(i, 0, 0, true, new(new(i, 0), default, 0, null, null, null)));
+        Assert.Equal((0L, 0L), (c.Extra, c.Paused));
     }
 
     // ---- what the frame bars are told ----
@@ -462,12 +536,26 @@ public class AttemptTests {
 
     // ---- other languages ----
     [Fact]
-    public void Chinese_has_its_own_Holds() {
+    public void Chinese_has_its_own_Run() {
         Djose.Lang = "ch";
         try {
-            Assert.Contains("Hold 131: right (tentative)", Sim.Setup(0).Hold(131).Text);
             Assert.Contains("(usually 26 from X)", Sim.Setup(0, run: 25).Text);
-            Assert.Equal([Kind.Other], Sim.Setup(0).Hold(130).To(200).Reset().Results);
+        }
+        finally { Djose.Lang = null; }
+    }
+
+    [Fact]
+    public void Only_the_Hold_the_spot_needs_is_right_in_every_language() {
+        try {
+            foreach (string? lang in new[] { null, "jp", "en", "ch" })
+                foreach (string spot in new[] { "X", "X-1", "X-2" })
+                    for (int hold = 90; hold < 180; hold++) {
+                        Djose.Lang = lang;
+                        bool right = Djose.SUCCESS_N.TryGetValue(spot, out int need) && hold == need;
+                        Assert.True(right == (Djose.Result(spot, hold)?.Kind == Kind.Success), $"{lang} {spot} {hold}");
+                    }
+            Djose.Lang = "ch";
+            Assert.Contains("Hold 131: 1 too short (X needs 132)", Sim.Setup(0).Hold(131).Text);
         }
         finally { Djose.Lang = null; }
     }

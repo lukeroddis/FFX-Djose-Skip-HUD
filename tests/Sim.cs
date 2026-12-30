@@ -14,6 +14,10 @@ internal sealed class Sim {
     public readonly Detector Det;
 
     public long Step = 1000, TalkAt, TrigAt;
+    public int  Speed;                          // the PC Booster's: 0 off, 1 = x2, 2 = x4
+    public readonly StepClock Clock = new();
+    private int  _left, _burst, _skip;
+    private long _counter;
     private float    _cs = START;
     private Vector2  _tid;
     private Vector2? _choco, _clasko, _elma;
@@ -37,7 +41,21 @@ internal sealed class Sim {
     public void Tick(int prio = 0, float crot = H, int btn = 0) {
         Step++;
         if (_racing) Race((int)(Step - TrigAt));
-        Det.Update(Step, _tid, Crusader, crot, prio, _choco, _clasko, btn, _elma);
+        // as the game runs it: the frame counter goes up on the first step of a burst, and the mod counts the rest
+        if (_left == 0) { _burst = 1 << Speed; _left = _burst; _counter = Step - Clock.Extra + _skip; _skip = 0; }
+        _left--;
+        if (!Clock.Step((uint)_counter, _left, Speed, false, Now(crot))) return;
+        Det.Update(_counter + Clock.Extra, _tid, Crusader, crot, prio, _choco, _clasko, btn, _elma);
+    }
+    private Snap Now(float crot) => new(_tid, Crusader, crot, _choco, _clasko, _elma);
+
+    /// <summary>The game is paused: the counter goes on, nobody moves.  flag: the game says so; loop: the main loop still runs.</summary>
+    public Sim Pause(int frames, float crot = H, bool flag = true, bool loop = true) {
+        while (_left > 0) Tick();   // a pause starts between two bursts
+        long at = Step - Clock.Extra;
+        if (loop) for (int i = 1; i <= frames; i++) Assert.False(Clock.Step((uint)(at + i), 0, Speed, flag, Now(crot)));
+        else _skip = frames;
+        return this;
     }
     public void Wait(int frames, int prio = 0) { for (int i = 0; i < frames; i++) Tick(prio); }
 
@@ -77,14 +95,14 @@ internal sealed class Sim {
     /// <param name="gap">frames between Clasko and the chocobo at the Priest</param>
     /// <param name="side">where Tidus stands by the Priest: to the side of the route</param>
     /// <param name="along">and along it</param>
-    public Sim Hold(int hold, double w3 = 13, int gap = 7, float side = 8.5f, float along = 2f) {
+    public Sim Hold(int hold, double w3 = 12.8, int gap = 7, float side = 8.5f, float along = 2f) {
         StartRace(w3, gap, side, along);
         while (Step < TrigAt + hold - 1) Tick(7, H + 0.1f);
         _cs += (float)Djose.GRID_STEP; Tick();
         return this;
     }
 
-    public Sim StartRace(double w3 = 13, int gap = 7, float side = 8.5f, float along = 2f) {
+    public Sim StartRace(double w3 = 12.8, int gap = 7, float side = 8.5f, float along = 2f) {
         double r = Djose.ROUTE_BEARING * Math.PI / 180;
         float sa = (float)Math.Sin(r), ca = (float)Math.Cos(r);
         _w3 = w3; _gap = gap; _racing = true;

@@ -6,10 +6,10 @@ internal enum EvKind { Info, Talk, Trigger, Hold, Good, Bad, Warn }
 
 /// <summary>What the frame bars need, from the last talk: everything in game steps, null while not known yet.</summary>
 internal readonly record struct BarsState(long Talk, long Now, long? Start, long? Run, long? Hold, long? Script, int Stay,
-                                          string Spot, string? Result, bool ResultGood, bool Unknown, bool Still);
+                                          string Spot, string? Result, bool ResultGood, bool Unknown, bool Still, int Pauses = 0);
 
-/* Follows the attempt frame by frame: talks, Talk, the trigger and Run, his release and Hold, soft resets, battles, the
- * speed-up, the pincer, W3, where Tidus stands at the Priest, and the result with its reason.  No game access here:
+/* Follows the attempt frame by frame: talks, Talk, the trigger and Run, his release and Hold, soft resets, battles,
+ * the pincer, W3, where Tidus stands at the Priest, and the result with its reason.  No game access here:
  * tools/replay runs it on recorded sessions and tests/ on made-up ones.
  *
  * Times are in game steps: the frame counter, plus any extra step the game ran on a count it did not advance. */
@@ -24,9 +24,9 @@ internal sealed class Detector {
 
     private sealed class Attempt {
         public long    trig, trig_field;
-        public long?   rel, n;
+        public long?   rel, n;   // n: his Hold as the race feels it, a frame less for each pause
         public string  spot = "?";
-        public bool    battle, enc_prayer, speedup, speedup_before;
+        public bool    battle, enc_prayer;
         public int?    battle_rel;
         public int     battles;       // so far: each one puts everyone back a frame, which the count does not show
         public string? corner;        // the corner they were in when one came
@@ -67,7 +67,6 @@ internal sealed class Detector {
     private Attempt? _att;
     private bool     _recorded;
     private long     _shift_total;
-    private bool     _speedup_pre;   // the speed-up was on between the last talk and the trigger
 
     // battles
     private bool  _in_battle, _resume_pending;
@@ -101,6 +100,7 @@ internal sealed class Detector {
 
     // ---- the frame bars (from the last talk until the next talk or reset) ----
     private long?   _bar_run, _bar_hold, _bar_script;
+    private int     _hold_pauses;   // pauses during this Hold
     private string  _bar_spot = "";
     private string? _bar_result;
     private bool    _bar_good;
@@ -139,7 +139,7 @@ internal sealed class Detector {
             // off to the trigger, not just shuffling (a nudge to the next stop leaves the Run segment empty)
             bool running = !unknown && _bar_move is long m && start is long st && m <= st + 3 && now - m <= 40;
             return new(t, _last_step, start, _bar_run, _bar_hold, _bar_script, _stay, _bar_spot, _bar_result, _bar_good,
-                       unknown, _bar_run == null && !running);
+                       unknown, _bar_run == null && !running, _hold_pauses);
         }
     }
 
@@ -167,7 +167,7 @@ internal sealed class Detector {
             Announce(step);
             _recorded = false; _att = null;
             _bar_result = null;
-            _heading = null; _talk_step = null; _talk_s = null; _trig_step = null; _first_move = null; _speedup_pre = false;
+            _heading = null; _talk_step = null; _talk_s = null; _trig_step = null; _first_move = null;
             _prev = cur;
             return;
         }
@@ -196,16 +196,25 @@ internal sealed class Detector {
         Track(p, cur, choco, lead, elma);
     }
 
+    /// <summary>
+    ///     The game was paused (not the triangle or Escape menu).  In the frame a pause starts nobody walks, but his prayer and turn
+    ///     still go on, so the race runs as if the Hold were a frame shorter, for each pause.  (Seen 2026-12-30 in six attempts: 133
+    ///     from X with one pause raced exactly like 132, 136 from X-1 with four like 132.)  After the release it changed nothing.
+    /// </summary>
+    public void Paused() { if (_trig_step != null) _hold_pauses++; }
+
     /// <summary>His release: he walks on near the X-spot after the trigger.</summary>
     private void Release(Frame cur) {
         if (_trig_step is not long ts || cur.cs is <= -15 or >= 15) return;
-        long   n    = cur.step - ts;
+        long   n    = cur.step - ts - _hold_pauses;
+        string pauses = _hold_pauses > 0 ? $", Pause {_hold_pauses}" : "";
         string spot = _talk_s is double s ? Djose.SpotName(s) : "?";
         bool   cut  = _att != null && _att.enc_prayer, right = Djose.Result(spot, n)?.Kind == Kind.Success;
         long?  script = _talk_step is long tk ? cur.step - tk : null;   // from the talk: Pray + Spin + Stay
         string txt  = cut ? $"Hold {n}: cut short by the encounter" : $"Hold {n}: {HoldText(spot, n)}";
         // a Spin under 1 cannot be: a battle upset the count, so leave it out
-        if (!cut && script - Djose.PRAY - _stay is long spin and >= 1) txt += $"  (Spin {spin}, Stay {_stay})";
+        if (!cut && script - Djose.PRAY - _stay is long spin and >= 1) txt += $"  (Spin {spin}, Stay {_stay}{pauses})";
+        else txt += pauses.Replace(", ", "  (") + (pauses == "" ? "" : ")");
         if (!cut && _att != null && _att.battle) txt += ", count approximate (battle in between)";
         Say(cur.step, txt, right && !cut ? EvKind.Good : EvKind.Bad);
         if (_att != null) { _att.n = n; _att.rel = cur.step; }
@@ -228,8 +237,8 @@ internal sealed class Detector {
         if (!ExactText) FlushTalk(null);   // no text length to wait for
         _stay = stops == 0 ? 1 : 0;
         if (stops is int st && _talk_step is long pt && p.step - pt <= NEXT_TALK) _steps[Math.Clamp(st, 0, 2)]++;
-        _talk_step = p.step; _talk_s = cur.cs; _first_move = null; _speedup_pre = false;
-        _bar_spot = spot; _bar_run = _bar_hold = _bar_script = null; _bar_result = null;
+        _talk_step = p.step; _talk_s = cur.cs; _first_move = null;
+        _bar_spot = spot; _bar_run = _bar_hold = _bar_script = null; _bar_result = null; _hold_pauses = 0;
         _bar_sig = _bar_move = _bar_text = null; _talk_pos = cur.tid;
     }
 
@@ -247,16 +256,14 @@ internal sealed class Detector {
     /// <summary>Tidus crosses the chocobo's trigger: the attempt is on.</summary>
     private void Trigger(Frame p, Frame cur) {
         if (_att != null || _recorded || _talk_step is not long t || Djose.TrigSide(p.tid) >= 0 || Djose.TrigSide(cur.tid) < 0) return;
-        _trig_step = cur.step;
-        _att = new() { trig = cur.step, trig_field = cur.step - _shift_total, spot = _talk_s is double s ? Djose.SpotName(s) : "?",
-                       speedup = _speedup_pre, speedup_before = _speedup_pre };
+        _trig_step = cur.step; _hold_pauses = 0;
+        _att = new() { trig = cur.step, trig_field = cur.step - _shift_total, spot = _talk_s is double s ? Djose.SpotName(s) : "?" };
         string txt = "Trigger";
         if (_first_move is long talk) {
             long run = cur.step - t - talk;
             txt += $": Talk {talk}, Run {run}"; _bar_run = run;
             if (Djose.Run(_att.spot) is int usual && run != usual) txt += $" (usually {usual} from {_att.spot})";
         }
-        if (_att.speedup) txt += "  [speed-up on: counts not valid]";
         Say(cur.step, txt, EvKind.Trigger);
     }
 
@@ -322,9 +329,9 @@ internal sealed class Detector {
                 if (a.w3_done) {
                     a.w3_battle = step - (a.resumed ?? -999) < 30;   // the field only just came back from a battle
                     Say(step, "W3: " + (a.w3_choco_first ? "chocobo there before Clasko" : $"chocobo {Num(a.w3_behind)} u behind Clasko")
-                              + $" (needs {Num(Djose.W3_OK.lo, "F1")}-{Num(Djose.W3_OK.hi, "F1")} behind)"
+                              + (Djose.W3_EXACT.TryGetValue(a.spot, out double need) ? $" ({a.spot} needs {Num(need, "F1")})" : "")
                               + (a.w3_battle ? ", may be off: a battle had just ended" : ""),
-                        W3Kind(a) switch { Kind.Success => EvKind.Good, Kind.Other => EvKind.Warn, _ => EvKind.Bad });
+                        W3Exact(a) ? EvKind.Good : EvKind.Info);
                 }
             }
             a.w3d[id] = dist;
@@ -332,6 +339,9 @@ internal sealed class Detector {
     }
 
     private static Kind? W3Kind(Attempt a) => !a.w3_done ? null : a.w3_choco_first ? Kind.HoldShort : Djose.W3Verdict(a.w3_behind);
+    /// <summary>Green in the log only for the right Hold and the exact distance it gives; the rest is grey, as W3 alone proves nothing.</summary>
+    private static bool W3Exact(Attempt a) => !a.w3_choco_first && !a.w3_battle && a.n is long n && Djose.Result(a.spot, n)?.Kind == Kind.Success
+                                              && Djose.W3_EXACT.TryGetValue(a.spot, out double need) && Math.Abs(a.w3_behind - need) < 0.15;
     private static string Num(double v, string format = "") => v.ToString(format, CultureInfo.InvariantCulture);
 
     /// <summary>
@@ -399,11 +409,7 @@ internal sealed class Detector {
     /// <param name="brief">the short form for the bars</param>
     /// <param name="kind">for the session chart; null: not counted</param>
     private void Outcome(long step, string text, string brief, Kind? kind) {
-        Attempt? a = _att; _att = null; _recorded = true;
-        if (a != null && a.speedup) {
-            text += a.speedup_before ? " [speed-up on: Talk, Run and Hold not valid]" : " [speed-up on: Hold not valid]";
-            brief += " [speed-up]";
-        }
+        _att = null; _recorded = true;
         _bar_result = brief; _bar_good = kind == Kind.Success;
         Say(step, "RESULT: " + text, _bar_good ? EvKind.Good : EvKind.Bad);
         if (kind is Kind k) Result?.Invoke(k);
@@ -456,16 +462,6 @@ internal sealed class Detector {
         }
     }
 
-    public void GameSpeed(int value) {
-        if (value == 0) return;
-        string word = value switch { 1 => "x2", 2 => "x4", _ => $"mode {value}" };
-        if (_att != null && _att.rel == null && !_att.speedup) {
-            _att.speedup = true;
-            Say(Now, $"Game speed {word}: this attempt's Hold count is not valid", EvKind.Warn);
-        }
-        else if (_talk_step != null && _att == null) _speedup_pre = true;
-    }
-
     /// <summary>Called when the battle-state byte changes (0 = field).</summary>
     public void Battle(int state) {
         if (state != 0 && !_in_battle) {
@@ -476,7 +472,7 @@ internal sealed class Detector {
             EvKind kind = EvKind.Warn;
             if (_att != null && p != null) {
                 where = $"{p.step - _att.trig} frames after the trigger";
-                long? since_rel = _att.n is long n ? p.step - _att.trig - n : null;
+                long? since_rel = p.step - _att.rel;
                 if (since_rel is long sr && sr >= 0 && sr <= 12) {
                     _att.battle_rel = (int)sr;
                     where += $", only {sr} after his release: likely ruined"; kind = EvKind.Bad;

@@ -49,7 +49,9 @@ The mod itself does not contain AI. Changes are checked with automated tests and
 
 Shows the number of frames spent on each action by Tidus and the Crusader, growing as a live progress bar. The equation for the number of frames the Chocobo is held by the Crusader is:
 
-Hold = Pray + Spin + Stay - Talk - Run
+Hold = Pray + Spin + Stay - Talk - Run - Pause
+
+Pause is how many times you pause the game between the trigger and the release: each one makes the Hold a frame shorter. The triangle and Escape menus do not.
 
 For an X-1 Setup, the Chocobo needs to be held by exactly 136 frames, and for an X Setup, it needs to be held for exactly 132 frames. The result is shown once the chocobo is released from the hold.
 
@@ -131,8 +133,6 @@ If the game crashed, please wait a minute for Fahrenheit to finish writing its c
 ### 2. Known Issues
 
 - Settings menu is only in English currently.
-- Frame Widget may not work correctly with 2x/4x speedup
-- Show Spin and Stay text on Frame Widget when the number of frames for each is very small
 
 ## 🛠️ Development
 
