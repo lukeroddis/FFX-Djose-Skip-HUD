@@ -15,6 +15,8 @@
     "settings.log_width.desc": "How wide the log is, in percent of the screen width",
     "settings.font_size.name": "Size",
     "settings.font_size.desc": "Size of the HUD: the log's text and the frame bars (18 = normal).",
+    "settings.hide_in_menus.name": "Hide in Battles and Menus",
+    "settings.hide_in_menus.desc": "Hides the widgets and road markers in encounters, the triangle menu and the Escape menu. The title stays.",
     "settings.show_debug.name": "Debug",
     "settings.show_debug.desc": "Frame counter, language and extra game steps on frame count (e.g. Speedup booster).",
     "settings.show_strip.name": "Djose Highroad Map",
@@ -24,5 +26,5 @@
     "settings.show_closeups.name": "  Close-ups",
     "settings.show_closeups.desc": "Zoomed-in boxes of the key moments of the Djose Skip",
     "settings.show_ground.name": "Road Markers",
-    "settings.show_ground.desc": "Small dot at Tidus's centre, and a green outline of where to stand by the Priest, with his talk range."
+    "settings.show_ground.desc": "Small dot at Tidus's centre, and shaded areas of where to stand by the Priest, with his talk range, once you get near him."
 }

@@ -11,6 +11,12 @@ internal readonly record struct StandVerdict(string Text, bool Works, bool Edge)
  * right, - is left.  The areas that work are in stand_data.cs. */
 internal static class PriestAreas {
     /// <summary>Tidus can talk to the Priest from this far.</summary>
+    /// <summary>From here on his road markers fade in: as far from him as W3.  From further away they are only a few odd pixels.</summary>
+    public static readonly float SEEN_FROM = Vector2.Distance(Highroad.W3, Highroad.PRIEST);
+    private const float FADE = 30f;
+    /// <summary>How strongly to draw them, 0 to 1.</summary>
+    public static float MarkersAlpha(Vector2 tidus) => Math.Clamp((SEEN_FROM - Vector2.Distance(tidus, Highroad.PRIEST)) / FADE, 0f, 1f);
+
     public const float TALK_RANGE = 15f;
     public const double ROUTE_BEARING = 55.6;    // the way the route runs past the Priest
     private const double EDGE = 0.3;             // this little outside an area counts as on the edge

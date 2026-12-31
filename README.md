@@ -111,6 +111,8 @@ Press **F7** in-game to hide/show each widget, as well as change the text size.
 
 The widgets show when you are on the Djose Highroad, and stay up through a soft reset. In other areas only the title shows. Your session's numbers are kept until you close the game.
 
+If the widgets cover something you want to see in encounters, the triangle menu or the Escape menu, switch on **Hide in Battles and Menus**. The title stays on screen, and pausing the game does not hide anything.
+
 ![The settings page in the F7 menu](docs/images/settings.jpg)
 
 ### 8. Recording with OBS

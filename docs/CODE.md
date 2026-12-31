@@ -39,7 +39,7 @@ W3, the pincer, encounters in a corner | `djose/logic/race.cs`
 where to stand by the Priest | `djose/logic/priest.cs`, with the areas in `stand_data.cs`
 the Frame Widget's texts and blocks | `djose/widgets/bars_view.cs`
 where a widget goes on the screen | `djose/draw/hud.cs`
-where in the game the widgets show | `shared/logic/area_rule.cs`
+where in the game the widgets show | `shared/logic/area_rule.cs`, and `cover_rule.cs` for battles and menus
 a setting in the F7 menu | `djose/settings.cs` **and** `src/lang/DjoseHud.DjoseHudModule/en-US.json`
 a memory address | `shared/game/memory.cs`
 how the turbo is measured | `shared/logic/turbo_meter.cs`

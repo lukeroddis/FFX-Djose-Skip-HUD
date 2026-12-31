@@ -46,7 +46,12 @@ unsafe class Program {
         only([.. WIDGETS.Where(w => w.setting != null).Select(w => w.setting!)]);
         state = state with { Widgets = false };
         check("another area: only the title", WIDGETS[0]);
-        state = state with { Widgets = true };
+        state = state with { Widgets = true, Covered = true };
+        only([.. WIDGETS.Where(w => w.setting != null).Select(w => w.setting!), "hide_in_menus"]);
+        check("a battle or a menu, with the setting on: only the title", WIDGETS[0]);
+        only(["show_stats"]);
+        check("a battle or a menu, with the setting off: still there", WIDGETS[1]);
+        state = state with { Covered = false };
 
         void check(string name, (string name, string? setting, int x0, int y0, int x1, int y1) w) {
             draw();
@@ -150,7 +155,7 @@ unsafe class Program {
         List<Positions> trail = [];
         for (int i = 0; i < 40; i++) trail.Add(new(new(-90 + i, 20 + 2 * i), new(-96.6f, -32.1f), 1.2f, new(-80 + i, 60 + 2 * i), new(-70 + i, 90 + 2 * i), new(-60, 30)));
         state = new(
-            Widgets: true, Area: Highroad.AREA,
+            Widgets: true, Covered: false, Area: Highroad.AREA,
             Log: [new(5000, "Talk on X-1: 44\u00b0 left, 7.0 u away, 1-line text, Talk 26", LogKind.Talk),
                   new(5052, "Trigger: Talk 26, Run 26, a deliberately long line to see the wrapping at work", LogKind.Trigger),
                   new(5188, "Hold 136: right  (Spin 7, Stay 0)", LogKind.Good)],

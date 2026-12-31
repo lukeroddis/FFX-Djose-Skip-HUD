@@ -7,6 +7,9 @@ Fahrenheit's mod list. The middle number goes up for new features, the last one 
 
 - The widgets are only on screen on the Djose Highroad, and for 10 seconds after you leave it. They stay up through a soft reset, on
   the title screen and in the load menu, for as long as you like. The title is still on screen everywhere, and the session's numbers are kept wherever you go
+- New in the F7 menu: Hide in Battles and Menus, off by default. It hides the widgets and road markers in encounters, the triangle menu
+  and the Escape menu, where they can cover the game's own. A pause does not hide them
+- The road markers by the Priest come up when you get as near to him as W3. From further away they looked like broken pixels
 - The game's language is read from the running game, not from its settings file. With the text switched in Fahrenheit's own settings,
   the log's "usually 25 from X" and the language in the sessions file were those of the settings file. Results were not affected
 - Numbers always have a decimal point. On a computer set to, say, German, some had a comma

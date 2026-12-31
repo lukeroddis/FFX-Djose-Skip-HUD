@@ -54,4 +54,50 @@ public class AreaTests {
 
     [Fact]
     public void The_Crusader_being_there_is_enough() => Assert.True(Stay(ELSEWHERE, 60, here: true));
+
+    // ---- making room for the game's own battles and menus ----
+    [Theory]
+    [InlineData(false, 0, false)] [InlineData(true, 0, true)] [InlineData(false, 1, true)]
+    [InlineData(false, PauseNote.PAUSE, false)]   // the numbers stay up in a pause
+    public void What_the_widgets_make_room_for(bool battle, int menus, bool covered) {
+        Assert.Equal(covered, CoverRule.ByGame(battle, menus, Highroad.AREA));
+        Assert.False(CoverRule.ByGame(battle, menus, AreaRule.TITLE_SCREEN));
+    }
+
+    [Fact]
+    public void Nothing_shows_between_a_battle_and_its_rewards() {
+        CoverRule rule = new();
+        bool At(long ms, bool battle, int menus) => rule.Step(battle, menus, Highroad.AREA, ms);
+        Assert.False(At(0, false, 0));
+        Assert.True(At(100, true, 0));
+        Assert.True(At(133, false, 0) && At(500, false, 0));   // over, the rewards are not up yet
+        Assert.True(At(533, false, 1));                        // the rewards
+        Assert.False(At(566, false, 0));                       // back on the road: at once
+    }
+
+    [Fact]
+    public void Without_rewards_they_come_back_by_themselves() {
+        CoverRule rule = new();
+        rule.Step(true, 0, Highroad.AREA, 0);
+        Assert.True(rule.Step(false, 0, Highroad.AREA, CoverRule.REWARDS_MS - 1));
+        Assert.False(rule.Step(false, 0, Highroad.AREA, CoverRule.REWARDS_MS));
+        rule.Step(true, 0, Highroad.AREA, 9000);               // a soft reset in the battle
+        Assert.False(rule.Step(false, 0, AreaRule.TITLE_SCREEN, 9033) || rule.Step(false, 0, Highroad.AREA, 9066));
+    }
+
+    [Fact]
+    public void The_Escape_menu_is_the_game_standing_still_on_the_road() {
+        Assert.True(CoverRule.ByEscapeMenu(true, 300));
+        Assert.False(CoverRule.ByEscapeMenu(true, 100));      // a slow frame
+        Assert.False(CoverRule.ByEscapeMenu(false, 5000));    // a load, the title screen
+    }
+
+    // ---- the Priest's road markers ----
+    [Fact]
+    public void Priest_markers_come_up_on_the_way_from_W3() {
+        Vector2 to_priest = Vector2.Normalize(Highroad.PRIEST - Highroad.W3);
+        float At(float past_w3) => PriestAreas.MarkersAlpha(Highroad.W3 + to_priest * past_w3);
+        Assert.Equal([0f, 0f, 0.5f, 1f, 1f], new[] { -100f, 0f, 15f, 31f, 270f }.Select(d => MathF.Round(At(d), 2)));
+        Assert.Equal(0f, PriestAreas.MarkersAlpha(Highroad.X_SPOT));
+    }
 }

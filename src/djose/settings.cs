@@ -29,6 +29,7 @@ public sealed class DjoseHudSettings : FhSettingProvider<DjoseHudModule> {
     public readonly FhSettingNumber log_width = new("log_width", 30, min: 15, max: 60, step: 5, integers_only: true);   // % of the screen
     // the whole HUD
     public readonly FhSettingNumber font_size  = new("font_size", 18, min: 12, max: 32, step: 1, integers_only: true);
+    public readonly FhSettingToggle hide_in_menus = new("hide_in_menus", false);   // all but the title, in battles and menus
     public readonly FhSettingToggle show_debug = new("show_debug", false);
 
     /// <summary>What is switched on, for the log.</summary>
@@ -36,10 +37,10 @@ public sealed class DjoseHudSettings : FhSettingProvider<DjoseHudModule> {
         (string name, FhSettingToggle t)[] all = [("bars", show_bars), ("strip", show_strip),
             ("trails", show_trails), ("close-ups", show_closeups), ("ground", show_ground), ("chart", show_stats), ("turbo", show_turbo), ("log", show_log), ("debug", show_debug)];
         string off = string.Join(" ", all.Where(a => !a.t.get()).Select(a => a.name));
-        return $"size {font_size.get()}, log {log_lines.get()} lines at {log_width.get()}%, off: {(off == "" ? "nothing" : off)}";
+        return $"size {font_size.get()}, log {log_lines.get()} lines at {log_width.get()}%, off: {(off == "" ? "nothing" : off)}{(hide_in_menus.get() ? ", hidden in battles and menus" : "")}";
     }
 
     protected override IEnumerable<FhSetting> get() {
-        return [show_bars, show_strip, show_trails, show_closeups, show_ground, show_stats, show_turbo, show_log, log_lines, log_width, font_size, show_debug];
+        return [show_bars, show_strip, show_trails, show_closeups, show_ground, show_stats, show_turbo, show_log, log_lines, log_width, font_size, hide_in_menus, show_debug];
     }
 }

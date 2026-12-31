@@ -23,7 +23,7 @@ public sealed unsafe partial class DjoseHudModule {
     }
 
     private HudState current_state() {
-        lock (_lock) return new(_widgets, _area, [.. _log], _bars, [.. _trail], [.. _results], _closeups, _turbo_stats, _frame, _attempt, _on_map, _extra_steps, _counter_jumps);
+        lock (_lock) return new(_widgets, _covered || CoverRule.ByEscapeMenu(_on_map, Environment.TickCount64 - _ran_at), _area, [.. _log], _bars, [.. _trail], [.. _results], _closeups, _turbo_stats, _frame, _attempt, _on_map, _extra_steps, _counter_jumps);
     }
 
     /// <summary>The whole HUD.</summary>
@@ -31,8 +31,10 @@ public sealed unsafe partial class DjoseHudModule {
         DjoseHudSettings st = _settings;
         float font = (float)st.font_size.get(), k = font / 18f;
 
+        bool hidden = s.Covered && st.hide_in_menus.get();   // everything but the title
+
         // painted on the ground: first, under everything else
-        if (st.show_ground.get() && s.OnMap) draw_ground(dl, display, k);
+        if (st.show_ground.get() && s.OnMap && !hidden) draw_ground(dl, display, k);
 
         // top centre: always drawn while the mod is loaded, whatever is switched off
         Vector2 title = draw_title(dl, display, k, $"DJOSE SKIP PRACTICE HUD  v{VERSION}   attempt {s.Attempt}");
@@ -44,7 +46,7 @@ public sealed unsafe partial class DjoseHudModule {
             under += 24f * k;
         }
 
-        if (!s.Widgets) return;   // another area: only the title
+        if (!s.Widgets || hidden) return;   // another area, or making room for the game's own menus
 
         // centre left, clear of the encounters toggle and the minimap at the top left
         ChartView  chart = ChartView.From(s.Results, Outcomes.NAMES, Cast.OUTCOMES);

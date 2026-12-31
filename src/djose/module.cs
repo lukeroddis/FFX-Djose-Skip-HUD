@@ -38,6 +38,8 @@ public sealed unsafe partial class DjoseHudModule : FhModule {
     private long       _extra_steps, _counter_jumps;
     private bool       _widgets;     // false: another area, only the title is drawn
     private int        _area = -1;
+    private bool       _covered;     // a battle, its rewards or the triangle menu is on screen
+    private long       _ran_at;      // when the game loop last ran, in ms
 
     // game loop only
     private readonly StepClock<Positions> _clock = new();
@@ -45,6 +47,7 @@ public sealed unsafe partial class DjoseHudModule : FhModule {
     private readonly PauseNote    _pause_note;
     private readonly SpeedNote    _speed_note;
     private readonly AreaRule _where = new(Highroad.AREA);
+    private readonly CoverRule _cover = new();
     private int    _last_battle = -1;
     private string _settings_logged = "";
     private bool   _language_read;
@@ -92,10 +95,11 @@ public sealed unsafe partial class DjoseHudModule : FhModule {
         save_session();   // also in cutscenes and battles
 
         bool battle = in_battle();
+        int menus = GameReader.Menus();
         read_area(battle);
+        lock (_lock) { _ran_at = Environment.TickCount64; _covered = _cover.Step(battle, menus, _area, _ran_at); }
         if (battle) { _clock.Lost(); _pad.Break(); return; }
 
-        int menus = GameReader.Menus();
         if (read_scene() is not Scene now) {
             if (menus != 0 && _on_map) _clock.Pause(counter);   // only hidden behind the menu
             else left_the_map(counter);
