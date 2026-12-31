@@ -33,11 +33,17 @@ runs. Up to 0.4.0 the mod did that to show in recordings; it was removed on purp
 For full transparency, credit yourself as co-author on every commit you help with: end the commit message with a
 `Co-Authored-By:` line naming the AI assistant. Say in the pull request that AI was used, too.
 
-## Where things are
+## Working on the code
 
-- `src/loggate.cs` holds attempt details back from the log while the HUD is not on screen.
-- `src/hud.cs` draws the title and places the widgets; `src/settings.cs` has the F7 menu (no switch for the title, by design).
-- `src/events.cs` works out what happened in an attempt; `src/widgets.cs` decides what each widget shows.
-- `tests` covers both: run `dotnet test`, and add a test with every change to them.
-- `CHANGELOG.md`: raise the version in `src/DjoseHud.csproj` and add an entry with every release.
-- Build and test commands are in `README.md`.
+Read [docs/CODE.md](docs/CODE.md) first: how it fits together, where to look for what, the words the code uses, and the style.
+
+- `dotnet build` and `dotnet test` must both pass, without warnings. Add a test with every change to `logic` or `widgets`.
+- After a change to `draw` or `widgets`, run `tools/drawtest` too (Windows only).
+- `src/shared` is for any skip, `src/djose` for this one. Put nothing about the Djose Skip in `shared`.
+- The HUD only reads the game's memory. Never write to it.
+- `road_data.cs` and `stand_data.cs` are generated: do not edit them. Never add the game's own files, scripts or maps
+  (the end of docs/CODE.md says what is fine for another skip's map).
+- The title has no switch in `settings.cs`, by design. `LogGate` holds attempt details back from the log while the HUD is not on
+  screen, by design too.
+- Every release: raise the version in `src/DjoseHud.csproj` and add an entry to `CHANGELOG.md`.
+- Say what you could not check. Reading the game's memory can only be checked by playing.

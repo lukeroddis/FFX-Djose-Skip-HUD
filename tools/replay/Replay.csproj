@@ -8,9 +8,6 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="../../src/djose.cs" />
-    <Compile Include="../../src/stand_data.cs" />
-    <Compile Include="../../src/events.cs" />
-    <Compile Include="../../src/turbo.cs" />
+    <Compile Include="../../src/*/logic/*.cs" />
   </ItemGroup>
 </Project>

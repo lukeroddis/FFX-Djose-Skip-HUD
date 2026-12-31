@@ -1,4 +1,4 @@
-<!-- Draws the real HUD (src/hud.cs) in a hidden window, outside the game. -->
+<!-- Draws the real HUD (src/djose/draw/hud.cs) in a hidden window, outside the game. -->
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>Exe</OutputType>
@@ -9,7 +9,7 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="../../src/*.cs" />
+    <Compile Include="../../src/**/*.cs" />
     <PackageReference Include="Fahrenheit" Version="1.1.0" />
   </ItemGroup>
 </Project>

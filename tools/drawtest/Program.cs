@@ -8,6 +8,7 @@ using static TerraFX.Interop.Windows.Windows;
 using ID3D11Device        = TerraFX.Interop.DirectX.ID3D11Device;
 using ID3D11DeviceContext = TerraFX.Interop.DirectX.ID3D11DeviceContext;
 using DjoseHud;
+using SkipHud;
 using System.Reflection;
 
 /* Draws the module's real HUD into a hidden window, as Fahrenheit's drawing step does in the game, and checks the
@@ -27,8 +28,7 @@ unsafe class Program {
     const int W0 = 1920, H0 = 1080;
     const BindingFlags ANY = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
 
-    /// <summary>The module's real draw_hud, on a made-up moment of an attempt.  Road markers are off: they read the game's memory.</summary>
-    static Action? scene2;
+    static Action? scene2;                     // switches to a second, busier moment
     static Action<string[]> only = _ => { };   // switches everything off but these settings
 
     // Where each widget is on the 1280 x 720 picture, and the setting that turns it on.  null: always on.
@@ -40,6 +40,15 @@ unsafe class Program {
     static void check_widgets(Action draw) {
         foreach (var w in WIDGETS) {
             only(w.setting is string set ? [set] : []);
+            check(w.setting == null ? "everything off: only the title" : w.name, w);
+        }
+        // everything on, but in another area
+        only([.. WIDGETS.Where(w => w.setting != null).Select(w => w.setting!)]);
+        state = state with { Widgets = false };
+        check("another area: only the title", WIDGETS[0]);
+        state = state with { Widgets = true };
+
+        void check(string name, (string name, string? setting, int x0, int y0, int x1, int y1) w) {
             draw();
             byte[] px = grab(out _, out _);
             bool title = false, there = false, elsewhere = false;
@@ -51,7 +60,7 @@ unsafe class Program {
             }
             bool ok = title && there && !elsewhere;
             if (!ok) errors++;
-            Console.WriteLine($"{(ok ? "ok  " : "FAIL")} {(w.setting == null ? "everything off: only the title" : w.name)}{(ok ? "" : $"  title {title}, widget {there}, elsewhere {elsewhere}")}");
+            Console.WriteLine($"{(ok ? "ok  " : "FAIL")} {name}{(ok ? "" : $"  title {title}, widget {there}, elsewhere {elsewhere}")}");
         }
     }
     /// <summary>Every text size on four screens, with full widgets: no box may overlap another or leave the screen.</summary>
@@ -65,9 +74,9 @@ unsafe class Program {
             ImGuiImplD3D11.NewFrame();
             var io = ImGui.GetIO(); io.DisplaySize = new(w, h); io.DeltaTime = 0.016f;
             ImGui.NewFrame();
-            var boxes = DjoseHudModule.Boxes = [];
+            var boxes = Paint.Boxes = [];
             hud(ImGui.GetBackgroundDrawList(), new(w, h));
-            DjoseHudModule.Boxes = null;
+            Paint.Boxes = null;
             ImGui.Render();
             tried++;
             string? why = boxes.Count < 6 ? $"only {boxes.Count} boxes" : null;
@@ -93,9 +102,9 @@ unsafe class Program {
         for (int stay = 0; stay <= 1; stay++)
         for (int n = 1; n <= 30; n++) {
             spin(n, stay);
-            var boxes = DjoseHudModule.Boxes = [];
+            var boxes = Paint.Boxes = [];
             draw();
-            DjoseHudModule.Boxes = null;
+            Paint.Boxes = null;
             var box = boxes.MaxBy(q => q.max.Y - q.min.Y);   // the title is the other one
             byte[] px = grab(out int w, out _);
             float k = (box.max.Y - box.min.Y) / 176f;        // no verdict yet: the box is 176 high
@@ -126,6 +135,10 @@ unsafe class Program {
         return px;
     }
 
+    /// <summary>What the HUD is told to draw.  The checks change it between pictures.</summary>
+    static HudState state = null!;
+
+    /// <summary>The module's real draw_hud, on a made-up moment of an attempt.  Road markers are off: they read the game's memory.</summary>
     static Action<ImDrawListPtr, Vector2> sample_hud() {
         Type tm = typeof(DjoseHudModule);
         object m = RuntimeHelpers.GetUninitializedObject(tm), st = RuntimeHelpers.GetUninitializedObject(typeof(DjoseHudSettings));
@@ -133,20 +146,19 @@ unsafe class Program {
             f.SetValue(st, f.FieldType == typeof(FhSettingToggle) ? new FhSettingToggle(f.Name, f.Name != "show_ground")
                 : new FhSettingNumber(f.Name, f.Name == "log_lines" ? 6 : f.Name == "log_width" ? 30 : 18, min: 1, max: 100, step: 1, integers_only: true));
         void Set(string n, object? v) => (tm.GetField(n, ANY) ?? throw new MissingFieldException(n)).SetValue(m, v);
-#pragma warning disable CS9216   // only stored through reflection, never locked as an object
-        Set("_lock", new System.Threading.Lock());
-#pragma warning restore CS9216
-        Set("_settings", st); Set("_on_map", true); Set("_attempt", 7); Set("_frame", 5210u);
-        Set("_kinds", new[] { 5, 3, 3, 2, 1, 1, 0 });
-        Set("_bars", new BarsState(5000, 5200, 26, 26, 136, 188, 0, "X-1", "SUCCESS", true, false, false));
-        Set("_log", new List<(long f, string t, EvKind k)> { (5000, "Talk on X-1: 44\u00b0 left, 7.0 u away, 1-line text, Talk 26", EvKind.Talk),
-            (5052, "Trigger: Talk 26, Run 26, a deliberately long line to see the wrapping at work", EvKind.Trigger), (5188, "Hold 136: right  (Spin 7, Stay 0)", EvKind.Good) });
-        Set("_turbo_stats", new TurboStats(74.35, 21.6, 0.9, [(26, 5), (27, 32), (28, 4)], [(39, 11), (40, 26), (41, 1)], [40, 33, 6]));
-        var snaps = new List<Snap>();
-        for (int i = 0; i < 40; i++) snaps.Add(new Snap(new Vector2(-90 + i, 20 + 2 * i), new Vector2(-96.6f, -32.1f), 1.2f,
-            (Vector2?)new Vector2(-80 + i, 60 + 2 * i), (Vector2?)new Vector2(-70 + i, 90 + 2 * i), (Vector2?)new Vector2(-60, 30)));
-        Set("_snaps", snaps);
-        Set("_closeups", new Closeup[] { new(Area.Crusader, new(-80, 0), 90f, 1f) });
+        Set("_settings", st);
+        List<Positions> trail = [];
+        for (int i = 0; i < 40; i++) trail.Add(new(new(-90 + i, 20 + 2 * i), new(-96.6f, -32.1f), 1.2f, new(-80 + i, 60 + 2 * i), new(-70 + i, 90 + 2 * i), new(-60, 30)));
+        state = new(
+            Widgets: true, Area: Highroad.AREA,
+            Log: [new(5000, "Talk on X-1: 44\u00b0 left, 7.0 u away, 1-line text, Talk 26", LogKind.Talk),
+                  new(5052, "Trigger: Talk 26, Run 26, a deliberately long line to see the wrapping at work", LogKind.Trigger),
+                  new(5188, "Hold 136: right  (Spin 7, Stay 0)", LogKind.Good)],
+            Bars: new(5000, 5200, 26, 26, 136, 188, 0, "X-1", "SUCCESS", true, false, false),
+            Trail: [.. trail], Results: [5, 3, 3, 2, 1, 1, 0],
+            Closeups: [new(Area.Crusader, new(-80, 0), 90f, 1f)],
+            Turbo: new(74.35, 21.6, 0.9, [(26, 5), (27, 32), (28, 4)], [(39, 11), (40, 26), (41, 1)], [40, 33, 6]),
+            Frame: 5210, Attempt: 7, OnMap: true, ExtraSteps: 0, CounterJumps: 0);
         only = names => {
             foreach (FieldInfo f in typeof(DjoseHudSettings).GetFields(ANY))
                 if (f.FieldType == typeof(FhSettingToggle)) f.SetValue(st, new FhSettingToggle(f.Name, names.Contains(f.Name)));
@@ -156,21 +168,24 @@ unsafe class Program {
                 f.SetValue(st, f.FieldType == typeof(FhSettingToggle) ? new FhSettingToggle(f.Name, f.Name != "show_ground" && (f.Name != "show_debug" || scene == 1))
                     : new FhSettingNumber(f.Name, f.Name == "log_lines" ? lines : f.Name == "log_width" ? width : size, min: 1, max: 100, step: 1, integers_only: true));
             string result = scene == 0 ? "SUCCESS" : "FAIL, Priest position: 5.9 u not far enough past the Priest (there before Elma); the pincer was timed right (ended 63 u from the Priest)";
-            Set("_bars", new BarsState(5000, 5200, 26, 26, 136, 188, 0, "X-1", result, scene == 0, false, false));
-            Set("_kinds", scene == 0 ? new[] { 1, 0, 0, 0, 0, 2, 0 } : new[] { 5, 3, 3, 2, 1, 1, 1 });
-            Closeup crus = new(Area.Crusader, new(-80, 0), 90f, 1f), w3 = new(Area.W3, Djose.W3, 70f, 1f), tid = new(Area.Tidus, new(430, 660), 56f, 1f);
-            Set("_closeups", scene == 0 ? new[] { crus } : scene == 1 ? new[] { w3, tid } : new[] { crus, w3, tid });
-            Set("_log", Enumerable.Range(0, 30).Select(i => ((long)i, "Talk on X-1: 44 left, 7.0 u away, 1-line text, Talk 26", EvKind.Talk)).ToList());
+                        Closeup crus = new(Area.Crusader, new(-80, 0), 90f, 1f), w3 = new(Area.W3, Highroad.W3, 70f, 1f), tid = new(Area.Tidus, new(430, 660), 56f, 1f);
+            state = state with {
+                Bars = new(5000, 5200, 26, 26, 136, 188, 0, "X-1", result, scene == 0, false, false),
+                Results = scene == 0 ? [1, 0, 0, 0, 0, 2, 0] : [5, 3, 3, 2, 1, 1, 1],
+                Closeups = scene == 0 ? [crus] : scene == 1 ? [w3, tid] : [crus, w3, tid],
+                Log = [.. Enumerable.Range(0, 30).Select(i => new LogLine(i, "Talk on X-1: 44 left, 7.0 u away, 1-line text, Talk 26", LogKind.Talk))],
+            };
         };
-        spin = (n, stay) => Set("_bars", new BarsState(5000, 5000 + Djose.PRAY + n + stay, 26, 26, null, Djose.PRAY + n + stay, stay, "X-1", null, false, false, false));
+        spin = (n, stay) => state = state with { Bars = new(5000, 5000 + Holds.PRAY + n + stay, 26, 26, null, Holds.PRAY + n + stay, stay, "X-1", null, false, false, false) };
         // a second, busier moment for the later frames: a failed attempt, every close-up, the debug line, no turbo seen yet
-        scene2 = () => {
-            Set("_kinds", new[] { 0, 0, 1, 0, 0, 0, 0 });
-            Set("_bars", new BarsState(5000, 5190, 26, 25, 134, 186, 1, "X", "FAIL: Hold too long", false, false, false, Pauses: 1));
-            Set("_turbo_stats", new TurboStats(null, 0, 0, [], [], [0, 0, 0]));
-            Set("_closeups", new Closeup[] { new(Area.Crusader, new(-80, 0), 90f, 0.5f), new(Area.W3, Djose.W3, 70f, 1f), new(Area.Tidus, new(430, 660), 56f, 1f) });
+        scene2 = () => state = state with {
+            Results = [0, 0, 1, 0, 0, 0, 0],
+            Bars = new(5000, 5190, 26, 25, 134, 186, 1, "X", "FAIL: Hold too long", false, false, false, Pauses: 1),
+            Turbo = TurboStats.NONE,
+            Closeups = [new(Area.Crusader, new(-80, 0), 90f, 0.5f), new(Area.W3, Highroad.W3, 70f, 1f), new(Area.Tidus, new(430, 660), 56f, 1f)],
         };
-        return tm.GetMethod("draw_hud", ANY)!.CreateDelegate<Action<ImDrawListPtr, Vector2>>(m);
+        var draw_hud = tm.GetMethod("draw_hud", ANY)!.CreateDelegate<Action<ImDrawListPtr, Vector2, HudState>>(m);
+        return (dl, display) => draw_hud(dl, display, state);
     }
 
     static int Main(string[] args) {

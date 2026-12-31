@@ -109,6 +109,8 @@ spreadsheet while you play, or the mod cannot save to it.
 
 Press **F7** in-game to hide/show each widget, as well as change the text size.
 
+The widgets show when you are on the Djose Highroad, and stay up through a soft reset. In other areas only the title shows. Your session's numbers are kept until you close the game.
+
 ![The settings page in the F7 menu](docs/images/settings.jpg)
 
 ### 8. Recording with OBS
@@ -143,6 +145,8 @@ dotnet build -c Debug
 ```
 
 The mod ends up in `artifacts/deploy/dbg/mods/djosehud`.
+
+The [guide to the code](docs/CODE.md) explains how it works, where to find what, and which parts another skip's HUD could reuse.
 
 ## 🧪 Testing
 

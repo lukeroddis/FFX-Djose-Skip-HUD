@@ -2,8 +2,8 @@ namespace DjoseHud.Tests;
 
 /// <summary>Every way an attempt can end, and what the log says on the way.</summary>
 public class AttemptTests {
-    private static void Ends(Sim s, Kind kind, string result) {
-        Assert.Equal([(Kind)kind], s.Results);
+    private static void Ends(Sim s, Outcome kind, string result) {
+        Assert.Equal([(Outcome)kind], s.Results);
         Assert.Equal("RESULT: " + result, s.Last("RESULT"));
     }
 
@@ -12,19 +12,19 @@ public class AttemptTests {
     [InlineData(-1, 26, 136, 13.8)]
     public void Success(int stop, int run, int hold, double w3) {
         Sim s = Sim.Setup(stop, run: run).Hold(hold, w3).Carried();
-        Ends(s, Kind.Success, "SUCCESS");
+        Ends(s, Outcome.Success, "SUCCESS");
         string spot = stop == 0 ? "X" : "X-1";
         Assert.Equal([
             "--- attempt 1 ---",
             $"Talk on {spot}: 20° left, 7.0 u away, 1-line text, Talk 26",
             $"Trigger: Talk 26, Run {run}",
-            $"Hold {hold}: right  (Spin {26 + run + hold - Djose.PRAY}, Stay 0)",
+            $"Hold {hold}: right  (Spin {26 + run + hold - Holds.PRAY}, Stay 0)",
             FormattableString.Invariant($"W3: chocobo {w3} u behind Clasko ({spot} needs {w3})"),
             "At the Priest 440 frames after the trigger",
             "Priest position: good (2.0 u past the Priest, 8.5 u right)",
             "Pincer: chocobo 7 frames after Clasko (needs 6-7 after)",
-            "RESULT: SUCCESS"], s.Log.Select(l => l.t));
-        Assert.All(s.Log.Where(l => l.t.StartsWith("Hold") || l.t.StartsWith("W3") || l.t.StartsWith("P") || l.t.StartsWith("RESULT")), l => Assert.Equal(EvKind.Good, l.k));
+            "RESULT: SUCCESS"], s.Log.Select(l => l.Text));
+        Assert.All(s.Log.Where(l => l.Text.StartsWith("Hold") || l.Text.StartsWith("W3") || l.Text.StartsWith("P") || l.Text.StartsWith("RESULT")), l => Assert.Equal(LogKind.Good, l.Kind));
     }
 
     [Theory]
@@ -38,7 +38,7 @@ public class AttemptTests {
     [InlineData(-2, 133, 12.8, false)]   // no Hold is known to work from X-2
     public void W3_is_green_only_for_the_exact_formation(int stop, int hold, double w3, bool green) {
         Sim s = Sim.Setup(stop).Hold(hold, w3).Stuck();
-        Assert.Equal(green ? EvKind.Good : EvKind.Info, s.Log.Last(l => l.t.StartsWith("W3")).k);
+        Assert.Equal(green ? LogKind.Good : LogKind.Info, s.Log.Last(l => l.Text.StartsWith("W3")).Kind);
     }
 
     [Theory]
@@ -48,7 +48,7 @@ public class AttemptTests {
     [InlineData(-1, 135, "1 too short")]
     public void Hold_too_short(int stop, int hold, string off) {
         Sim s = Sim.Setup(stop).Hold(hold).Stuck();
-        Assert.Equal([Kind.HoldShort], s.Results);
+        Assert.Equal([Outcome.HoldShort], s.Results);
         Assert.StartsWith($"RESULT: FAIL, Hold too short: {hold}, {(stop == 0 ? "X needs 132" : "X-1 needs 136")} (ended ", s.Last("RESULT"));
         Assert.Contains($"Hold {hold}: {off} ({(stop == 0 ? "X needs 132" : "X-1 needs 136")})", s.Text);
     }
@@ -61,18 +61,18 @@ public class AttemptTests {
     [InlineData(-1, 150, "14 too long")]
     public void Hold_too_long(int stop, int hold, string off) {
         Sim s = Sim.Setup(stop).Hold(hold).Stuck();
-        Assert.Equal([Kind.HoldLong], s.Results);
+        Assert.Equal([Outcome.HoldLong], s.Results);
         Assert.StartsWith($"RESULT: FAIL, Hold too long: {hold}, {(stop == 0 ? "X needs 132" : "X-1 needs 136")} (ended ", s.Last("RESULT"));
         Assert.Contains($"Hold {hold}: {off} (", s.Text);
         Assert.Equal("FAIL: Hold too long", s.Det.Bars!.Value.Result);
     }
 
     [Theory]
-    [InlineData(-2, 132, Kind.HoldShort, "Hold too short: 132 from X-2")]
-    [InlineData(-2, 134, Kind.HoldLong, "Hold probably too long: 134 from X-2")]
+    [InlineData(-2, 132, Outcome.HoldShort, "Hold too short: 132 from X-2")]
+    [InlineData(-2, 134, Outcome.HoldLong, "Hold probably too long: 134 from X-2")]
     public void Holds_from_X_minus_2(int stop, int hold, object kind, string why) {
         Sim s = Sim.Setup(stop).Hold(hold).Stuck();
-        Assert.Equal([(Kind)kind], s.Results);
+        Assert.Equal([(Outcome)kind], s.Results);
         Assert.Contains(why, s.Last("RESULT"));
     }
 
@@ -85,16 +85,16 @@ public class AttemptTests {
     [InlineData(13.0, 10, "the chocobo passed the Priest 10 frames after Clasko")]
     public void Right_Hold_but_the_race_went_wrong(double w3, int gap, string how) {
         Sim s = Sim.Setup(0).Hold(132, w3, gap).Stuck();
-        Assert.Equal([Kind.Other], s.Results);   // the Hold is not to blame
+        Assert.Equal([Outcome.Other], s.Results);   // the Hold is not to blame
         Assert.Contains("FAIL, the race went wrong: Hold 132 was right, but " + how, s.Last("RESULT"));
     }
 
     [Theory]
-    [InlineData(10.0, 7, Kind.HoldShort, "Hold too short: the chocobo was 10 u behind Clasko at W3")]
-    [InlineData(13.0, 10, Kind.HoldLong, "Hold too long: the chocobo passed the Priest 10 frames after Clasko")]
+    [InlineData(10.0, 7, Outcome.HoldShort, "Hold too short: the chocobo was 10 u behind Clasko at W3")]
+    [InlineData(13.0, 10, Outcome.HoldLong, "Hold too long: the chocobo passed the Priest 10 frames after Clasko")]
     public void Untested_Hold_is_judged_by_the_race(double w3, int gap, object kind, string why) {
         Sim s = Sim.Setup(-2).Hold(133, w3, gap).Stuck();
-        Assert.Equal([(Kind)kind], s.Results);
+        Assert.Equal([(Outcome)kind], s.Results);
         Assert.Contains("FAIL, " + why, s.Last("RESULT"));
     }
 
@@ -106,16 +106,16 @@ public class AttemptTests {
     [InlineData(-3f, 22.3f, "not talking to the Priest, too far away")]
     public void Priest_position(float side, float along, string wrong) {
         Sim s = Sim.Setup(0).Hold(132, side: side, along: along).Stuck();
-        Assert.Equal([Kind.PriestPosition], s.Results);
+        Assert.Equal([Outcome.PriestPosition], s.Results);
         Assert.Contains($"FAIL, Priest position: {wrong}; the pincer was timed right", s.Last("RESULT"));
-        Assert.Equal(wrong.StartsWith("on the edge") ? EvKind.Warn : EvKind.Bad, s.Log.Single(l => l.t.StartsWith("Priest position: " + wrong)).k);
+        Assert.Equal(wrong.StartsWith("on the edge") ? LogKind.Warn : LogKind.Bad, s.Log.Single(l => l.Text.StartsWith("Priest position: " + wrong)).Kind);
     }
 
     [Fact]
     public void In_front_of_the_Priest_his_place_is_read_before_the_first_push() {
         Sim s = Sim.Setup(0).Hold(132, side: 7.8f, along: -11f).Carried(493);
         Assert.Contains("(11.0 u before the Priest, 7.8 u right)", s.Last("Priest position"));
-        Ends(s, Kind.Success, "SUCCESS");
+        Ends(s, Outcome.Success, "SUCCESS");
     }
 
     // ---- there before Elma ----
@@ -123,14 +123,14 @@ public class AttemptTests {
     public void Elma_pushes_him_from_a_good_place() {
         Sim s = Sim.Setup(0).Hold(132, side: 5f, along: 9f).ElmaPushes(7f).Carried();
         Assert.Contains("Elma pushed Tidus: he stood 9.0 u past the Priest, 5.0 u right", s.Text);
-        Assert.Contains(s.Log, l => l.t == "Priest position: good (there before Elma)" && l.k == EvKind.Good);
-        Ends(s, Kind.Success, "SUCCESS");
+        Assert.Contains(s.Log, l => l.Text == "Priest position: good (there before Elma)" && l.Kind == LogKind.Good);
+        Ends(s, Outcome.Success, "SUCCESS");
     }
 
     [Fact]
     public void Elma_pushes_him_from_the_usual_place_which_fails() {
         Sim s = Sim.Setup(0).Hold(132, side: 8.5f, along: 0f).ElmaPushes(3f).Stuck();
-        Assert.Equal([Kind.PriestPosition], s.Results);
+        Assert.Equal([Outcome.PriestPosition], s.Results);
         Assert.Contains("2.2 u too far right, 2.0 u not far enough past the Priest (there before Elma)", s.Last("RESULT"));
     }
 
@@ -146,24 +146,24 @@ public class AttemptTests {
     [InlineData(9f, 4.55f, false, false)]      // the thin line that fails, right through the area before Elma
     [InlineData(9f, -3.95f, true, true)]       // the thin strip on the left
     public void Stands_that_work(float along, float side, bool before, bool after) {
-        Assert.Equal(before, Djose.Stand(new(along, side), true).works);
-        Assert.Equal(after, Djose.Stand(new(along, side), false).works);
+        Assert.Equal(before, PriestAreas.Judge(new(along, side), true).Works);
+        Assert.Equal(after, PriestAreas.Judge(new(along, side), false).Works);
     }
 
     [Theory]       // the way to the nearest area that works
     [InlineData(-9.7f, 4f, "0.4 u too far right, 0.4 u too far before the Priest")]      // between the two areas in front of him
     [InlineData(-2.6f, 8.1f, "0.9 u too far right, 1.9 u too close to the Priest")]
     [InlineData(-0.1f, 8.5f, "2.3 u too far right, 2.1 u not far enough past the Priest")]
-    public void Early_advice_points_to_the_nearest_area(float along, float side, string text) => Assert.Equal(text, Djose.Stand(new(along, side), true).text);
+    public void Early_advice_points_to_the_nearest_area(float along, float side, string text) => Assert.Equal(text, PriestAreas.Judge(new(along, side), true).Text);
 
     [Fact]
     public void Works_whenever_you_get_there() {
-        foreach (bool early in new[] { true, false }) Assert.Equal("good, works whenever you get there", Djose.Stand(new(9f, 9.5f), early).text);
+        foreach (bool early in new[] { true, false }) Assert.Equal("good, works whenever you get there", PriestAreas.Judge(new(9f, 9.5f), early).Text);
         // the filled area is inside the outline shown, before and after Elma
         foreach (Vector2 p in StandData.ANY[0].Select(p => Vector2.Lerp(p, new(9f, 9.5f), 0.1f)))
-            foreach (bool early in new[] { true, false }) Assert.True(Djose.Stand(p, early).works);
+            foreach (bool early in new[] { true, false }) Assert.True(PriestAreas.Judge(p, early).Works);
         Vector2 q = new(3f, -7f);
-        Assert.Equal(0, Vector2.Distance(q, Djose.StandCoords(Djose.FromStand(q))), 4);
+        Assert.Equal(0, Vector2.Distance(q, PriestAreas.ToStand(PriestAreas.FromStand(q))), 4);
     }
 
     [Fact]
@@ -171,20 +171,20 @@ public class AttemptTests {
         int[] seen = new int[3];
         for (float along = -14; along <= 14; along += 0.35f) for (float side = -2; side <= 14; side += 0.35f) {
             Vector2 p = new(along, side);
-            bool any = StandData.ANY.Any(a => Djose.Inside(a, p)), elma = StandData.ZONE_ELMA.Any(a => Djose.Inside(a, p)), after = StandData.ZONE_AFTER.Any(a => Djose.Inside(a, p));
-            bool Near(bool early) => Djose.Stand(p, early) is var s && (s.works || s.edge);   // the outlines are simplified a little
+            bool any = StandData.ANY.Any(a => Geometry.Inside(a, p)), elma = StandData.ZONE_ELMA.Any(a => Geometry.Inside(a, p)), after = StandData.ZONE_AFTER.Any(a => Geometry.Inside(a, p));
+            bool Near(bool early) => PriestAreas.Judge(p, early) is var s && (s.Works || s.Edge);   // the outlines are simplified a little
             if (any) { seen[0]++; Assert.True(Near(true) && Near(false)); }
             if (elma) { seen[1]++; Assert.True(Near(true)); }
             if (after) { seen[2]++; Assert.True(Near(false)); }
         }
         Assert.All(seen, n => Assert.True(n > 50, string.Join(" ", seen)));
-        Assert.DoesNotContain(StandData.ZONE_ELMA.Concat(StandData.ZONE_AFTER), a => Djose.Inside(a, new(9f, 9.5f)));   // no overlap
+        Assert.DoesNotContain(StandData.ZONE_ELMA.Concat(StandData.ZONE_AFTER), a => Geometry.Inside(a, new(9f, 9.5f)));   // no overlap
     }
 
     [Fact]
     public void Everything_right_but_pushed_out() {
         Sim s = Sim.Setup(0).Hold(132).Stuck();
-        Assert.Equal([Kind.PriestPosition], s.Results);
+        Assert.Equal([Outcome.PriestPosition], s.Results);
         Assert.Contains("Hold 132 and the pincer were right, but Tidus was pushed out of it", s.Last("RESULT"));
     }
 
@@ -193,27 +193,27 @@ public class AttemptTests {
         Assert.Contains("Priest position: the chocobo got there first and shoved Tidus", Sim.Setup(0).Hold(120, gap: 0).Stuck().Text);
 
     [Theory]
-    [InlineData(8.5f, Kind.HoldShort, "Hold too short?")]
-    [InlineData(28f, Kind.HoldLong, "Hold too long?")]
+    [InlineData(8.5f, Outcome.HoldShort, "Hold too short?")]
+    [InlineData(28f, Outcome.HoldLong, "Hold too long?")]
     public void Nothing_known_so_it_guesses_from_where_Tidus_ended(float side, object kind, string why) {
         // an untested Hold, a borderline W3 and a gap just outside the working one
         Sim s = Sim.Setup(-2).Hold(133, 11.5, side == 28f ? 5 : 8, side: 8.5f).To(600);
         s.StartRace(11.5, 5, side).To(1210);
-        Assert.Equal([(Kind)kind], s.Results);
+        Assert.Equal([(Outcome)kind], s.Results);
         Assert.Contains($"FAIL, {why}: a guess from where Tidus ended up", s.Last("RESULT"));
     }
 
     [Fact]
     public void Over_the_line_too_late_is_no_success() {
         Sim s = Sim.Setup(0).Hold(132).To(620).Carried(640);
-        Assert.Equal([Kind.PriestPosition], s.Results);
+        Assert.Equal([Outcome.PriestPosition], s.Results);
     }
 
     // ---- encounters ----
     [Fact]
     public void Encounter_during_his_prayer() {
         Sim s = Sim.Setup(0).StartRace().To(60).Encounter().Hold(90).Stuck();
-        Assert.Equal([Kind.Encounter], s.Results);
+        Assert.Equal([Outcome.Encounter], s.Results);
         Assert.Contains("Encounter 60 frames after the trigger, during his prayer: skip ruined", s.Text);
         Assert.Contains("Hold 90: cut short by the encounter", s.Text);
         Assert.DoesNotContain("Spin", s.Text);
@@ -223,7 +223,7 @@ public class AttemptTests {
     [Fact]
     public void Encounter_just_after_his_release() {
         Sim s = Sim.Setup(0).Hold(132).To(137).Encounter().Stuck();
-        Assert.Equal([Kind.Encounter], s.Results);
+        Assert.Equal([Outcome.Encounter], s.Results);
         Assert.Contains("only 5 after his release: likely ruined", s.Text);
         Assert.Contains("Hold 132 was right, but it came 5 frames after his release and shifted the race", s.Last("RESULT"));
     }
@@ -231,7 +231,7 @@ public class AttemptTests {
     [Fact]
     public void Later_encounter_does_not_stop_a_success_or_change_the_counts() {
         Sim s = Sim.Setup(0).Hold(132).To(200).Encounter().Carried();
-        Ends(s, Kind.Success, "SUCCESS");
+        Ends(s, Outcome.Success, "SUCCESS");
         Assert.Contains("Encounter 200 frames after the trigger", s.Text);
         Assert.Contains("At the Priest 440 frames after the trigger", s.Text);
     }
@@ -243,13 +243,13 @@ public class AttemptTests {
         Sim s = Sim.Setup(stop).Hold(hold, gap: gap).To(at).Encounter().Stuck();
         Assert.Equal(corner, s.Text.Contains("in the corner at W3: likely ruined"));
         Assert.Equal(corner, s.Last("RESULT").StartsWith("RESULT: FAIL, encounter in the corner at W3"));
-        if (corner) Assert.Equal([Kind.Encounter], s.Results);
+        if (corner) Assert.Equal([Outcome.Encounter], s.Results);
     }
 
     [Fact]
     public void Encounter_in_a_corner_does_not_stop_a_success_or_hide_a_bad_position() {
-        Ends(Sim.Setup(0).Hold(132).To(392).Encounter().Carried(), Kind.Success, "SUCCESS");
-        Assert.Equal([Kind.PriestPosition], Sim.Setup(0).Hold(132, side: 12f).To(392).Encounter().Stuck().Results);
+        Ends(Sim.Setup(0).Hold(132).To(392).Encounter().Carried(), Outcome.Success, "SUCCESS");
+        Assert.Equal([Outcome.PriestPosition], Sim.Setup(0).Hold(132, side: 12f).To(392).Encounter().Stuck().Results);
     }
 
     [Fact]
@@ -283,22 +283,22 @@ public class AttemptTests {
         Sim s = new Sim().WalkTo(0).Talk(); s.Wait(200);
         Assert.Empty(s.Results);
         s.WalkTo(1);
-        Ends(s, Kind.Overstep, "overstep, he reached X+1 before the trigger (last talk on X)");
-        Assert.Equal(s.Step, s.Log[^1].f);
+        Ends(s, Outcome.Overstep, "overstep, he reached X+1 before the trigger (last talk on X)");
+        Assert.Equal(s.Step, s.Log[^1].Frame);
         s.Talk().WalkTo(3).Reset();   // carrying on, and the reset, do not count it again
-        Assert.Equal([Kind.Overstep], s.Results);
+        Assert.Equal([Outcome.Overstep], s.Results);
         Assert.DoesNotContain("No trigger", s.Text);
     }
 
     [Fact]
     public void Overstep_when_he_walks_out_of_range() =>
-        Assert.Equal([Kind.Overstep], new Sim().WalkTo(-6).Talk().WalkTo(20).Results);
+        Assert.Equal([Outcome.Overstep], new Sim().WalkTo(-6).Talk().WalkTo(20).Results);
 
     [Fact]
     public void Overstep_then_the_trigger_is_still_one_overstep() {
         Sim s = new Sim().WalkTo(1).Talk();   // his first talk already on X+1
         s.Cross(26).Hold(132).Carried().Reset();
-        Assert.Equal([Kind.Overstep], s.Results);
+        Assert.Equal([Outcome.Overstep], s.Results);
         Assert.DoesNotContain("Trigger", s.Text);
     }
 
@@ -308,7 +308,7 @@ public class AttemptTests {
     [Fact]
     public void Walking_on_after_the_trigger_is_not_an_overstep() {
         Sim s = Sim.Setup(0).Hold(132).WalkTo(5).Carried().Reset();
-        Assert.Equal([Kind.Success], s.Results);
+        Assert.Equal([Outcome.Success], s.Results);
     }
 
     [Fact]
@@ -320,11 +320,11 @@ public class AttemptTests {
 
     [Theory]
     [InlineData(132, null, "none, reset before the pincer (Hold 132 was right)")]
-    [InlineData(136, Kind.HoldLong, "FAIL, Hold too long: 136, X needs 132 (reset before the pincer)")]
-    [InlineData(128, Kind.HoldShort, "FAIL, Hold too short: 128, X needs 132 (reset before the pincer)")]
+    [InlineData(136, Outcome.HoldLong, "FAIL, Hold too long: 136, X needs 132 (reset before the pincer)")]
+    [InlineData(128, Outcome.HoldShort, "FAIL, Hold too short: 128, X needs 132 (reset before the pincer)")]
     public void Reset_after_his_release(int hold, object? kind, string result) {
         Sim s = Sim.Setup(0).Hold(hold).To(200).Reset();
-        Assert.Equal(kind is Kind k ? [k] : [], s.Results);
+        Assert.Equal(kind is Outcome k ? [k] : [], s.Results);
         Assert.Contains("RESULT: " + result, s.Text);
     }
 
@@ -337,16 +337,16 @@ public class AttemptTests {
 
     [Fact]
     public void Reset_once_stuck_at_the_Priest_counts_as_the_fail() =>
-        Assert.Equal([Kind.HoldLong], Sim.Setup(0).Hold(134).To(560).Reset().Results);
+        Assert.Equal([Outcome.HoldLong], Sim.Setup(0).Hold(134).To(560).Reset().Results);
 
     [Fact]
     public void Loading_a_save_is_not_an_attempt() {
         Sim s = new Sim().WalkTo(-10).Reset().WalkTo(-5).Reset().WalkTo(-1).Talk();
         Assert.Equal(1, s.Det.Number);
-        Assert.Single(s.Log, l => l.t.StartsWith("---"));
+        Assert.Single(s.Log, l => l.Text.StartsWith("---"));
         s.Reset();
         Assert.Equal(2, s.Det.Number);
-        Assert.Equal("--- attempt 2 ---", s.Log[^1].t);
+        Assert.Equal("--- attempt 2 ---", s.Log[^1].Text);
     }
 
     [Fact]
@@ -363,13 +363,13 @@ public class AttemptTests {
         Assert.Equal(1, s.Det.Number);
         s.Reset();
         Assert.Equal(2, s.Det.Number);
-        Assert.Single(s.Log, l => l.t.StartsWith("No trigger"));
+        Assert.Single(s.Log, l => l.Text.StartsWith("No trigger"));
     }
 
     [Fact]
     public void Two_attempts_do_not_mix() {
         Sim s = Sim.Setup(0).Hold(134).Stuck().Reset().WalkTo(-1).Talk().Cross(26).Hold(136).Carried();
-        Assert.Equal([Kind.HoldLong, Kind.Success], s.Results);
+        Assert.Equal([Outcome.HoldLong, Outcome.Success], s.Results);
     }
 
     // ---- talks ----
@@ -389,7 +389,7 @@ public class AttemptTests {
     public void Talk_cut_off_by_a_reset_is_still_logged() {
         Sim s = new Sim().WalkTo(-1);
         s.Tick(7, 1.3f); s.Reset();
-        Assert.Contains(s.Log, l => l.t.StartsWith("Talk on X-1") && l.t.EndsWith("u away"));
+        Assert.Contains(s.Log, l => l.Text.StartsWith("Talk on X-1") && l.Text.EndsWith("u away"));
     }
 
     [Fact]
@@ -479,13 +479,13 @@ public class AttemptTests {
         Assert.EndsWith($", Pause {pauses})", s.Last("Hold"));
         Assert.Equal(pauses, s.Det.Bars!.Value.Pauses);
         Sim t = s.Stuck();
-        if (says.EndsWith("right")) Assert.DoesNotContain(Kind.HoldShort, t.Results);
-        else { Assert.Equal([Kind.HoldShort], t.Results); Assert.Contains("Hold too short: 131, X needs 132", t.Text); }
+        if (says.EndsWith("right")) Assert.DoesNotContain(Outcome.HoldShort, t.Results);
+        else { Assert.Equal([Outcome.HoldShort], t.Results); Assert.Contains("Hold too short: 131, X needs 132", t.Text); }
     }
 
     [Fact]
     public void A_menu_flag_is_not_believed_while_someone_moves() {
-        StepClock c = new();
+        StepClock<Positions> c = new();
         for (uint i = 1; i <= 50; i++) Assert.True(c.Step(i, 0, 0, true, new(new(i, 0), default, 0, null, null, null)));
         Assert.Equal((0L, 0L), (c.Extra, c.Paused));
     }
@@ -497,11 +497,11 @@ public class AttemptTests {
         Assert.Null(s.Det.Bars);
         s.WalkTo(-1).Talk();
         BarsState b = s.Det.Bars!.Value;
-        Assert.Equal(("X-1", 26L, null, true), (b.Spot, b.Start, b.Run, b.Still));
+        Assert.Equal(("X-1", 26L, null, true), (b.Spot, b.Talk, b.Run, b.Still));
         s.Cross(26); b = s.Det.Bars!.Value;
-        Assert.Equal((26L, 26L, null, false), (b.Start, b.Run, b.Hold, b.Still));
+        Assert.Equal((26L, 26L, null, false), (b.Talk, b.Run, b.Hold, b.Still));
         s.Hold(136); b = s.Det.Bars!.Value;
-        Assert.Equal((136L, 188L, null), (b.Hold, b.Script, b.Result));
+        Assert.Equal((136L, 188L, null), (b.Hold, b.ToRelease, b.Result));
         s.Carried(); b = s.Det.Bars!.Value;
         Assert.Equal(("SUCCESS", true), (b.Result, b.ResultGood));
         Assert.Null(s.Reset().Det.Bars);
@@ -512,36 +512,36 @@ public class AttemptTests {
         Sim s = new Sim().WalkTo(-1);
         s.Tick(7, 1.3f); long t = s.Step - 1;
         for (int i = 2; i < 24; i++) s.Tick(7, 1.3f, i == 16 ? 1 : 0);
-        Assert.Null(s.Det.Bars!.Value.Start);
+        Assert.Null(s.Det.Bars!.Value.Talk);
         s.Det.TextClosed(1, t - 500, 30);   // an old talk's
-        Assert.Null(s.Det.Bars!.Value.Start);
+        Assert.Null(s.Det.Bars!.Value.Talk);
         s.Det.TextClosed(1, t, 26);
-        Assert.Equal(26, s.Det.Bars!.Value.Start);
+        Assert.Equal(26, s.Det.Bars!.Value.Talk);
     }
 
     [Fact]
     public void Bars_without_the_script_guess_from_the_button_or_give_up() {
         Sim s = new Sim().WalkTo(-1); s.Det.ExactText = false;
         s.Tick(7, 1.3f);
-        Assert.StartsWith("Talk on X-1", s.Log[^1].t);   // nothing to wait for: logged at once
+        Assert.StartsWith("Talk on X-1", s.Log[^1].Text);   // nothing to wait for: logged at once
         for (int i = 2; i < 30; i++) s.Tick(7, 1.3f, i >= 24 ? 1 : 0);
-        Assert.Equal((24L, false), (s.Det.Bars!.Value.Start, s.Det.Bars!.Value.Unknown));
+        Assert.Equal((24L, false), (s.Det.Bars!.Value.Talk, s.Det.Bars!.Value.TalkUnknown));
         s = new Sim().WalkTo(-1); s.Det.ExactText = false;
         for (int i = 1; i < 60; i++) s.Tick(7, 1.3f);
-        Assert.Equal((45L, true), (s.Det.Bars!.Value.Start, s.Det.Bars!.Value.Unknown));
+        Assert.Equal((45L, true), (s.Det.Bars!.Value.Talk, s.Det.Bars!.Value.TalkUnknown));
         s = new Sim().WalkTo(-1); s.Det.ExactText = false;
         s.Talk().Cross(26);
-        Assert.Equal(26L, s.Det.Bars!.Value.Start);
+        Assert.Equal(26L, s.Det.Bars!.Value.Talk);
     }
 
     // ---- other languages ----
     [Fact]
     public void Chinese_has_its_own_Run() {
-        Djose.Lang = "ch";
+        Language.Current = "ch";
         try {
             Assert.Contains("(usually 26 from X)", Sim.Setup(0, run: 25).Text);
         }
-        finally { Djose.Lang = null; }
+        finally { Language.Current = null; }
     }
 
     [Fact]
@@ -550,13 +550,13 @@ public class AttemptTests {
             foreach (string? lang in new[] { null, "jp", "en", "ch" })
                 foreach (string spot in new[] { "X", "X-1", "X-2" })
                     for (int hold = 90; hold < 180; hold++) {
-                        Djose.Lang = lang;
-                        bool right = Djose.SUCCESS_N.TryGetValue(spot, out int need) && hold == need;
-                        Assert.True(right == (Djose.Result(spot, hold)?.Kind == Kind.Success), $"{lang} {spot} {hold}");
+                        Language.Current = lang;
+                        bool right = Holds.NEEDED.TryGetValue(spot, out int need) && hold == need;
+                        Assert.True(right == (Holds.Result(spot, hold)?.Outcome == Outcome.Success), $"{lang} {spot} {hold}");
                     }
-            Djose.Lang = "ch";
+            Language.Current = "ch";
             Assert.Contains("Hold 131: 1 too short (X needs 132)", Sim.Setup(0).Hold(131).Text);
         }
-        finally { Djose.Lang = null; }
+        finally { Language.Current = null; }
     }
 }

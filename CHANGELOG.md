@@ -3,6 +3,16 @@
 The version shows in the HUD's title, at the top of every log, in the sessions file and in
 Fahrenheit's mod list. The middle number goes up for new features, the last one for fixes. 1.0.0 will be the first release.
 
+## 0.5.0 (not released yet)
+
+- The widgets are only on screen on the Djose Highroad, and for 10 seconds after you leave it. They stay up through a soft reset, on
+  the title screen and in the load menu, for as long as you like. The title is still on screen everywhere, and the session's numbers are kept wherever you go
+- The game's language is read from the running game, not from its settings file. With the text switched in Fahrenheit's own settings,
+  the log's "usually 25 from X" and the language in the sessions file were those of the settings file. Results were not affected
+- Numbers always have a decimal point. On a computer set to, say, German, some had a comma
+- The code is tidied up and split into parts another skip's HUD could reuse and parts that are only about the Djose Skip, with more
+  tests and a guide to it (docs/CODE.md). Everything else works as before
+
 ## 0.4.2 (2026-12-30)
 
 - The W3 line in the log is green only when the Hold was right and the chocobo is exactly as far behind Clasko as it should be:

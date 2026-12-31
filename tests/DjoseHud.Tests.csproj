@@ -8,7 +8,10 @@
     <IsPackable>false</IsPackable>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="../src/djose.cs;../src/stand_data.cs;../src/events.cs;../src/turbo.cs;../src/steps.cs;../src/widgets.cs;../src/sessions.cs;../src/loggate.cs" LinkBase="src" />
+    <!-- everything that needs neither the game nor the screen -->
+    <Compile Include="../src/*/logic/*.cs;../src/*/widgets/*.cs" LinkBase="src" />
+    <!-- for ProjectTests -->
+    <None Include="../src/djose/settings.cs;../src/DjoseHud.csproj;../src/lang/DjoseHud.DjoseHudModule/en-US.json;../CHANGELOG.md" CopyToOutputDirectory="PreserveNewest" LinkBase="project" />
     <PackageReference Include="coverlet.collector" Version="6.0.4" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
     <PackageReference Include="xunit" Version="2.9.3" />

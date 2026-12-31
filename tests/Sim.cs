@@ -9,13 +9,13 @@ internal sealed class Sim {
     private const int   W3_AT = 360, PRIEST_AT = 500, ARRIVE = 440;   // frames after the trigger: Clasko at W3 and at the Priest, Tidus there
     private const float SPEED = 2f;             // the racers', u per frame
 
-    public readonly List<(long f, string t, EvKind k)> Log = [];
-    public readonly List<Kind> Results = [];
+    public readonly List<LogLine> Log = [];
+    public readonly List<Outcome> Results = [];
     public readonly Detector Det;
 
     public long Step = 1000, TalkAt, TrigAt;
     public int  Speed;                          // the PC Booster's: 0 off, 1 = x2, 2 = x4
-    public readonly StepClock Clock = new();
+    public readonly StepClock<Positions> Clock = new();
     private int  _left, _burst, _skip;
     private long _counter;
     private float    _cs = START;
@@ -29,14 +29,14 @@ internal sealed class Sim {
     private const float START = -503.4f;
 
     public Sim() {
-        Det = new Detector((f, t, k) => Log.Add((f, t, k))) { ExactText = true, Result = k => Results.Add(k) };
+        Det = new Detector(Log.Add) { ExactText = true, Result = k => Results.Add(k) };
         _tid = Crusader + new Vector2(5, -5);
         Tick();
     }
 
-    public Vector2 Crusader => Djose.X_SPOT + Djose.HEAD * _cs;
-    public string  Text     => string.Join("\n", Log.Select(l => l.t));
-    public string  Last(string start) => Log.Last(l => l.t.StartsWith(start)).t;
+    public Vector2 Crusader => Highroad.X_SPOT + Highroad.HEAD * _cs;
+    public string  Text     => string.Join("\n", Log.Select(l => l.Text));
+    public string  Last(string start) => Log.Last(l => l.Text.StartsWith(start)).Text;
 
     public void Tick(int prio = 0, float crot = H, int btn = 0) {
         Step++;
@@ -45,9 +45,9 @@ internal sealed class Sim {
         if (_left == 0) { _burst = 1 << Speed; _left = _burst; _counter = Step - Clock.Extra + _skip; _skip = 0; }
         _left--;
         if (!Clock.Step((uint)_counter, _left, Speed, false, Now(crot))) return;
-        Det.Update(_counter + Clock.Extra, _tid, Crusader, crot, prio, _choco, _clasko, btn, _elma);
+        Det.Update(_counter + Clock.Extra, Now(crot), prio, btn);
     }
-    private Snap Now(float crot) => new(_tid, Crusader, crot, _choco, _clasko, _elma);
+    private Positions Now(float crot) => new(_tid, Crusader, crot, _choco, _clasko, _elma);
 
     /// <summary>The game is paused: the counter goes on, nobody moves.  flag: the game says so; loop: the main loop still runs.</summary>
     public Sim Pause(int frames, float crot = H, bool flag = true, bool loop = true) {
@@ -61,8 +61,8 @@ internal sealed class Sim {
 
     /// <summary>He walks on to a stop: 0 = X, -1 = X-1 ...</summary>
     public Sim WalkTo(int stop) {
-        float to = (float)(Djose.GRID0 + (stop + 1) * Djose.GRID_STEP);
-        while (_cs < to) { float d = Math.Min((float)Djose.GRID_STEP, to - _cs); _cs += d; _tid += Djose.HEAD * d; Tick(); }
+        float to = (float)(Highroad.GRID0 + (stop + 1) * Highroad.GRID_STEP);
+        while (_cs < to) { float d = Math.Min((float)Highroad.GRID_STEP, to - _cs); _cs += d; _tid += Highroad.HEAD * d; Tick(); }
         return this;
     }
 
@@ -81,7 +81,7 @@ internal sealed class Sim {
 
     /// <summary>Tidus runs off as the text closes and crosses the trigger <paramref name="run"/> frames later.</summary>
     public Sim Cross(int run) {
-        Vector2 from = _tid, to = (Djose.TRIG[0] + Djose.TRIG[1]) / 2f + new Vector2(0, 0.5f);
+        Vector2 from = _tid, to = (Highroad.TRIGGER[0] + Highroad.TRIGGER[1]) / 2f + new Vector2(0, 0.5f);
         for (int i = 1; i <= run + 1; i++) {
             _tid = Vector2.Lerp(from, to, i / (run + 1f));
             if (i == run + 1) TrigAt = Step + 1;
@@ -98,31 +98,31 @@ internal sealed class Sim {
     public Sim Hold(int hold, double w3 = 12.8, int gap = 7, float side = 8.5f, float along = 2f) {
         StartRace(w3, gap, side, along);
         while (Step < TrigAt + hold - 1) Tick(7, H + 0.1f);
-        _cs += (float)Djose.GRID_STEP; Tick();
+        _cs += (float)Highroad.GRID_STEP; Tick();
         return this;
     }
 
     public Sim StartRace(double w3 = 12.8, int gap = 7, float side = 8.5f, float along = 2f) {
-        double r = Djose.ROUTE_BEARING * Math.PI / 180;
+        double r = PriestAreas.ROUTE_BEARING * Math.PI / 180;
         float sa = (float)Math.Sin(r), ca = (float)Math.Cos(r);
         _w3 = w3; _gap = gap; _racing = true;
-        _stand = Djose.PRIEST + new Vector2(along * sa + side * ca, along * ca - side * sa);
+        _stand = Highroad.PRIEST + new Vector2(along * sa + side * ca, along * ca - side * sa);
         _run_from = _tid; _run_to = _stand; _run_start = 0; _run_len = ARRIVE;
         return this;
     }
 
     private void Race(int f) {
-        Vector2 dir = Vector2.Normalize(Djose.PRIEST - Djose.W3);
+        Vector2 dir = Vector2.Normalize(Highroad.PRIEST - Highroad.W3);
         float   lead = SPEED * (f - W3_AT), t = Math.Clamp((f - W3_AT - 1) / 100f, 0f, 1f);
-        _clasko = Djose.W3 + dir * lead;
-        _choco  = Djose.W3 + dir * (lead - (float)(_w3 + (_gap * SPEED - _w3) * t));
+        _clasko = Highroad.W3 + dir * lead;
+        _choco  = Highroad.W3 + dir * (lead - (float)(_w3 + (_gap * SPEED - _w3) * t));
         if (_run_from is Vector2 a && _run_to is Vector2 b) _tid = Vector2.Lerp(a, b, Math.Clamp((f - _run_start) / (float)_run_len, 0f, 1f));
     }
 
     /// <summary>Elma walks past him at +480 and shoves him along the route.</summary>
     public Sim ElmaPushes(float by) {
         To(480);
-        Vector2 at = _tid, on = Djose.FromStand(new(1, 0));
+        Vector2 at = _tid, on = PriestAreas.FromStand(new(1, 0));
         for (int i = 0; i <= 10; i++) {
             _elma = at + on * (by * i / 10f - 6.4f); _run_from = _run_to = at + on * (by * i / 10f);
             Tick();
@@ -132,7 +132,7 @@ internal sealed class Sim {
     }
     /// <summary>He runs to another place by the Priest in 8 frames.</summary>
     public Sim RunTo(float side, float along) {
-        _run_from = _tid; _run_to = Djose.PRIEST + Djose.FromStand(new(along, side)); _run_start = (int)(Step - TrigAt); _run_len = 8;
+        _run_from = _tid; _run_to = Highroad.PRIEST + PriestAreas.FromStand(new(along, side)); _run_start = (int)(Step - TrigAt); _run_len = 8;
         return this;
     }
 
