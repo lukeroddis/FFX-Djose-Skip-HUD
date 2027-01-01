@@ -7,6 +7,8 @@
     "settings.show_stats.desc": "Shows the success rate of your attempts for the current session",
     "settings.show_turbo.name": "Turbo Widget",
     "settings.show_turbo.desc": "Information related to the turbo setting, Talk length and Crusader stepping",
+    "settings.show_encounters.name": "Encounter Widget",
+    "settings.show_encounters.desc": "How far you have run since the last encounter, and the risk of one ruining the skip",
     "settings.show_log.name": "Log",
     "settings.show_log.desc": "Verbose terminal-like log of Djose Skip information",
     "settings.log_lines.name": "Log lines",

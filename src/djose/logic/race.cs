@@ -98,11 +98,27 @@ internal sealed class Pincer {
 /// <summary>
 ///     A battle puts everyone back a frame but leaves them facing the way they had already turned, so whoever is in a
 ///     corner cuts it.  These are the frames after the trigger when that ruins the right Hold (simulated; the ones at W3
-///     also seen in logs).
+///     also seen in logs).  At W1 the chocobo turns as soon as the Crusader lets him go, so that one counts from his release.
 /// </summary>
 internal static class Corners {
+    // simulated, except 181 at W2 from X: logged twice, both with the chocobo 3 frames after Clasko
     private static readonly (string spot, int from, int to, string where)[] ALL = [
-        ("X", 183, 183, "W2"), ("X", 390, 396, "W3"), ("X-1", 183, 186, "W2"), ("X-1", 389, 394, "W3")];
+        ("X", 181, 183, "W2"), ("X", 390, 396, "W3"), ("X-1", 183, 186, "W2"), ("X-1", 389, 394, "W3")];
+
+    /// <summary>
+    ///     Is the chocobo turning at W1 this many frames after the release?  Logged: harmless at 0, 9, 10 and later from X-1;
+    ///     1 ruined it the only time it was seen there.
+    /// </summary>
+    public static bool AtW1(string spot, long after_release) =>
+        spot == "X-1" ? after_release is >= 1 and <= 8 : after_release is >= 2 and <= 9;
+
+    /// <summary>The corner whose frames this is close to, or null.  They are simulated, so an encounter just beside them may still be to blame.</summary>
+    public static string? Near(string spot, long frame) {
+        const int CLOSE = 10;
+        int hold = Holds.NEEDED.GetValueOrDefault(spot);
+        if (frame >= hold && frame <= hold + CLOSE) return "W1";
+        return ALL.FirstOrDefault(c => c.spot == spot && frame >= c.from - CLOSE && frame <= c.to + CLOSE).where;
+    }
 
     /// <summary>The corner a battle this many frames after the trigger disturbs, or null.</summary>
     public static string? At(string spot, long frame) => ALL.FirstOrDefault(c => c.spot == spot && frame >= c.from && frame <= c.to).where;

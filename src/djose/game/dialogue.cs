@@ -5,7 +5,7 @@ namespace DjoseHud;
 /* Reading the turbo's button and the Crusader's text from the game.  The counting is in turbo_meter.cs and
  * talk_meter.cs, and what the script says in talk_script.cs. */
 public sealed unsafe partial class DjoseHudModule {
-    private const int TALK_PRIORITY = 7;   // his script's, while he talks and prays
+    private const int TALK_PRIORITY = 7;   // a character's script, while he talks (and the Crusader while he prays)
 
     private readonly TurboPad  _pad   = new();
     private readonly TalkMeter _talks = new();

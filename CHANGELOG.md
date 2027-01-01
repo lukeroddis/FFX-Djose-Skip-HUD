@@ -10,6 +10,15 @@ Fahrenheit's mod list. The middle number goes up for new features, the last one 
 - New in the F7 menu: Hide in Battles and Menus, off by default. It hides the widgets and road markers in encounters, the triangle menu
   and the Escape menu, where they can cover the game's own. A pause does not hide them
 - The road markers by the Priest come up when you get as near to him as W3. From further away they looked like broken pixels
+- New Encounter Widget, under the session chart: how far you have run since the last encounter, and the risk of one ruining the skip if you
+  trigger now, and with a wait of 15 or 30 frames. After the trigger it shows your wait and what it did to the risk. The distances are in the log and the sessions file too
+- When the Hold was right but the race went wrong after an encounter, the result says "probably an encounter", with when they came and
+  the corner they were near, and the chart counts it as Encounter. It was "the race went wrong", counted as Other
+- An encounter just after his release is called "likely ruined" only when the chocobo is turning at W1: 2 to 9 frames after it on X, 1 to 8 on X-1.
+  Before, it was anything up to 12, and one attempt with that warning was a success. After a pause during the Hold, the frames for W2 and W3 were one off
+- Your position at the Priest is judged where you start talking to him. Before, it could be a few frames too early, and a success while
+  running in was called "too far away". If you never talked to him, the result now says so
+- From X, an encounter 181 or 182 frames after the trigger now counts as W2 too, not only 183: 181 ruined two attempts
 - The game's language is read from the running game, not from its settings file. With the text switched in Fahrenheit's own settings,
   the log's "usually 25 from X" and the language in the sessions file were those of the settings file. Results were not affected
 - Numbers always have a decimal point. On a computer set to, say, German, some had a comma

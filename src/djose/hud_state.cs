@@ -12,5 +12,5 @@ namespace DjoseHud;
 /// <param name="OnMap">Tidus and the Crusader are both on the Djose Highroad</param>
 /// <param name="ExtraSteps">for the debug line: steps the game's frame counter did not count</param>
 /// <param name="CounterJumps">for the debug line: times it went up by more than one</param>
-internal sealed record HudState(bool Widgets, bool Covered, int Area, LogLine[] Log, BarsState? Bars, Positions[] Trail, int[] Results, Closeup[] Closeups, TurboStats Turbo,
+internal sealed record HudState(bool Widgets, bool Covered, int Area, LogLine[] Log, BarsState? Bars, Positions[] Trail, int[] Results, Closeup[] Closeups, TurboStats Turbo, EncounterState Encounters,
                                 uint Frame, int Attempt, bool OnMap, long ExtraSteps, long CounterJumps);

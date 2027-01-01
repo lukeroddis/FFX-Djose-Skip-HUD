@@ -14,6 +14,7 @@ internal sealed class Sim {
     public readonly Detector Det;
 
     public long Step = 1000, TalkAt, TrigAt;
+    public bool? PriestTalks;                   // his text is open; null: not known
     public int  Speed;                          // the PC Booster's: 0 off, 1 = x2, 2 = x4
     public readonly StepClock<Positions> Clock = new();
     private int  _left, _burst, _skip;
@@ -45,7 +46,7 @@ internal sealed class Sim {
         if (_left == 0) { _burst = 1 << Speed; _left = _burst; _counter = Step - Clock.Extra + _skip; _skip = 0; }
         _left--;
         if (!Clock.Step((uint)_counter, _left, Speed, false, Now(crot))) return;
-        Det.Update(_counter + Clock.Extra, Now(crot), prio, btn);
+        Det.Update(_counter + Clock.Extra, Now(crot), prio, btn, PriestTalks);
     }
     private Positions Now(float crot) => new(_tid, Crusader, crot, _choco, _clasko, _elma);
 

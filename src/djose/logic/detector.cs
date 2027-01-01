@@ -22,11 +22,12 @@ internal sealed class Detector(Action<LogLine> emit) {
     private const int    GIVE_UP        = 1200;   // steps after the trigger with no success = fail
     private const int    STUCK          = 250;    // still not carried this many steps after arriving = fail
     private const int    ARRIVED_AFTER  = 8;      // standing still this long within 30 u of the Priest = arrived
-    private const int    CLOSE_TO_RELEASE = 12;   // an encounter this soon after his release likely ruins the race
     private const int    PRAYER_END     = 193;    // an encounter this soon after a talk still falls into his prayer
 
     /// <summary>Everyone at one step.</summary>
     /// <param name="Along">the Crusader's place on his road</param>
+    private bool? _priest_talks;   // null: not known
+
     private sealed record Frame(long Step, Positions At, double Along, int Priority);
 
     private Frame?   _prev;             // the last step; null after a gap (a battle, a map change, a load)
@@ -49,6 +50,10 @@ internal sealed class Detector(Action<LogLine> emit) {
     /// <summary>The script says when a text closes (<see cref="TextClosed"/>).  False: it has to be guessed.</summary>
     public bool  ExactText { get; set; }
 
+    /// <summary>How far he has run since the last encounter, and what that means for this attempt.</summary>
+    public readonly EncounterWatch Encounters = new();
+    public EncounterState EncounterState => Encounters.State(_talk?.Spot);
+
     /// <summary>Called with an attempt's result, for the session chart.  Not for resets that say nothing.</summary>
     public Action<Outcome>? Result;
 
@@ -61,9 +66,13 @@ internal sealed class Detector(Action<LogLine> emit) {
     /// <summary>One game step.</summary>
     /// <param name="priority">the priority the Crusader's script runs at</param>
     /// <param name="button">the talk button as the game reads it; 0 while a text box is up</param>
-    public void Update(long step, in Positions at, int priority = 0, int button = 0) {
+    /// <param name="priest">the Priest's text is open; null: not known (a recording)</param>
+    public void Update(long step, in Positions at, int priority = 0, int button = 0, bool? priest = null) {
         double along = Highroad.OnRoad(at.Crusader).along;
+        if (Encounters.Step(at.Tidus, step - _attempt?.Trigger, priest == true || _talk is { ResultGood: true }) is int wait) SayWait(step, wait);
         if (_attempt != null && Vector2.Distance(at.Tidus, Highroad.PRIEST) < 200) _attempt.LastNearPriest = at.Tidus;
+        if (priest == true && _priest_talks != true && _attempt is Attempt t) Say(step, $"Talking to the Priest {step - t.Trigger} frames after the trigger", LogKind.Info);
+        _priest_talks = priest;
         Frame now = new(step, at, along, priority);
 
         double? before = _prev?.Along ?? _along_before_gap;
@@ -91,6 +100,7 @@ internal sealed class Detector(Action<LogLine> emit) {
     /// <summary>The Crusader or Tidus is not there (another map, a load): forget the last step.</summary>
     public void Lost() {
         if (_prev != null) _along_before_gap = _prev.Along;
+        Encounters.Restart();
         _prev = null;
     }
 
@@ -137,6 +147,7 @@ internal sealed class Detector(Action<LogLine> emit) {
         Announce(now.Step);
         _now = now.Step; _tidus = now.At.Tidus; _prev = now;
         _heading = null; _talk = null; _attempt = null; _holding_since = null; _ended = false;
+        Encounters.Restart();
     }
 
     /// <summary>A talk: his talk script runs and he starts turning from his walking heading.</summary>
@@ -177,7 +188,13 @@ internal sealed class Detector(Action<LogLine> emit) {
             txt += $": Talk {talk}, Run {run}";
             if (Holds.UsualRun(spot) is int usual && run != usual) txt += $" (usually {usual} from {spot})";
         }
+        if (Encounters.On) txt += $", {Encounters.Run:F0} u without an encounter";
+        Encounters.Trigger(spot);
         Say(now.Step, txt, LogKind.Trigger);
+    }
+
+    private void SayWait(long step, int wait) {
+        if (wait >= EncounterRisk.A_WAIT) Say(step, $"Waited {wait} frames after the trigger", LogKind.Info);
     }
 
     /// <summary>He reached X+1 and the trigger is not crossed: the skip is no longer possible, so the attempt ends here.</summary>
@@ -204,7 +221,7 @@ internal sealed class Detector(Action<LogLine> emit) {
         if (!cut && _attempt is { ResumedAt: not null }) txt += ", count approximate (battle in between)";
         Say(now.Step, txt, !cut && Holds.IsRight(talk.Spot, hold) ? LogKind.Good : LogKind.Bad);
 
-        if (_attempt != null) { _attempt.Hold = hold; _attempt.Release = now.Step; }
+        if (_attempt != null) { _attempt.Hold = hold; _attempt.Release = now.Step; _attempt.PausesInHold = talk.Pauses; }
         talk.Hold = hold; talk.ToRelease = to_release;
         _holding_since = null;
     }
@@ -215,14 +232,14 @@ internal sealed class Detector(Action<LogLine> emit) {
         long    step  = now.Step, field = step - _battle_steps;
         Vector2 tidus = now.At.Tidus, from_priest = tidus - Highroad.PRIEST;
 
-        a.Stand.WatchPushes(last.At.Tidus, now.At);
+        a.Stand.WatchPushes(last.At.Tidus, now.At, _priest_talks);
         if (a.Pincer.Step(field, now.At.Chocobo, now.At.Clasko))
             Say(step, Pincer.Describe(a.Pincer.Gap!.Value), a.Pincer.Verdict == Outcome.Success ? LogKind.Good : LogKind.Bad);
         if (a.W3.Step(now.At.Chocobo, now.At.Clasko)) {
             a.W3.JustAfterBattle = step - a.ResumedAt < 30;
             Say(step, a.W3.Describe(a.Spot), a.W3.IsExact(a.Spot, a.Hold) ? LogKind.Good : LogKind.Info);
         }
-        if (a.Stand.Step(field, from_priest, a.Pincer.ClaskoAt)) SayWhereHeStood(a, step);
+        if (a.Stand.Step(field, from_priest, a.Pincer.ClaskoAt, a.Pincer.ChocoboAt != null, _priest_talks)) SayWhereHeStood(a, step);
 
         if (Geometry.SegmentsCross(last.At.Tidus, tidus, Highroad.CUTSCENE[0], Highroad.CUTSCENE[1])) {
             if (field - a.TriggerField <= CARRIED_BY) End(step, "SUCCESS", "SUCCESS", Outcome.Success);
@@ -241,12 +258,13 @@ internal sealed class Detector(Action<LogLine> emit) {
     }
 
     private void SayWhereHeStood(Attempt a, long step) {
-        Vector2 at = a.Stand.At!.Value; bool before_elma = a.Stand.BeforeElma;
-        if (before_elma) Say(step, $"Elma pushed Tidus: he stood {PriestAreas.Describe(at)}", LogKind.Info);
+        bool before_elma = a.Stand.BeforeElma;
+        if (before_elma) Say(step, $"Elma pushed Tidus: he stood {PriestAreas.Describe(a.Stand.At!.Value)}", LogKind.Info);
         if (a.Pincer.ChocoboAt <= a.Pincer.ClaskoAt) {
             Say(step, "Priest position: the chocobo got there first and shoved Tidus", LogKind.Bad);
             return;
         }
+        if (a.Stand.At is not Vector2 at) { Say(step, "Priest position: not talking to the Priest when they came", LogKind.Bad); return; }
         StandVerdict stand = PriestAreas.Judge(at, before_elma);
         Say(step, $"Priest position: {stand.Text} ({(before_elma ? "there before Elma" : PriestAreas.Describe(at))})",
             stand.Works ? LogKind.Good : stand.Edge ? LogKind.Warn : LogKind.Bad);
@@ -299,7 +317,9 @@ internal sealed class Detector(Action<LogLine> emit) {
             _in_battle = true;
             _battle_from = _prev?.Step;
             (string when, bool ruined) = JudgeEncounter();
-            Say(_now, $"Encounter {when}", ruined ? LogKind.Bad : LogKind.Warn);
+            string run = Encounters.On ? $"  ({Encounters.Run:F0} u after the last one)" : "";
+            if (Encounters.Encounter() is int wait) SayWait(_now, wait);
+            Say(_now, $"Encounter {when}{run}", ruined ? LogKind.Bad : LogKind.Warn);
         }
         else if (state == 0 && _in_battle) {
             _in_battle = false;
@@ -321,14 +341,15 @@ internal sealed class Detector(Action<LogLine> emit) {
         long after = step - a.Trigger;
         string when = $"{after} frames after the trigger";
         bool ruined = false;
-        if (step - a.Release is long since and >= 0 and <= CLOSE_TO_RELEASE) {
+        if (step - a.Release is long since && Corners.AtW1(a.Spot, since)) {
             a.EncounterAfterRelease = (int)since;
             when += $", only {since} after his release: likely ruined"; ruined = true;
         }
-        else if (a.HoldIsRight && Corners.At(a.Spot, after + a.Battles) is string corner) {
+        else if (a.HoldIsRight && Corners.At(a.Spot, after + a.Battles - a.PausesInHold) is string corner) {
             a.EncounterInCorner = corner;
             when += $", in the corner at {corner}: likely ruined"; ruined = true;
         }
+        if (a.Release != null) a.LaterEncounters.Add((after, Corners.Near(a.Spot, after + a.Battles - a.PausesInHold)));
         a.Battles++;
         if (_holding_since != null) {
             a.EncounterInPrayer = true;

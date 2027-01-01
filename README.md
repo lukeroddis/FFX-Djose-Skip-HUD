@@ -99,13 +99,27 @@ A verbose log outputting details of events with their session frame number. This
 
 ![The Log Widget after a success where Elma pushed Tidus into place](docs/images/log.png)
 
-Session data is also appended to `logs/djosehud_sessions.csv` in the Fahrenheit folder, so information pertaining to success rate, turbo variance, language chosen, etc can be collated across multiple sessions.
+Session data is also appended to `logs/djosehud_sessions.csv` in the Fahrenheit folder, so information pertaining to success rate, turbo variance, distance run before the trigger, language chosen, etc can be collated across multiple sessions.
 For logging of the number of frames for Talks, counts such as `26x27 27x3` mean Talk 26 came up 27 times and Talk 27 three times.
 
 To compare turbo settings, close the game, change the setting and start the game again: each session gets its own line. The last column is free for your own notes, for example which setting it was. Close the
 spreadsheet while you play, or the mod cannot save to it.
 
-### 7. Customise Widgets
+### 7. Encounter Widget
+
+A bar that fills as you run, to help you judge when the next encounter may come. Only running counts: standing still adds nothing, and neither does being pushed while the Priest's text is open. Being pushed without his text open does count. It starts again after each encounter. How many encounters you already had makes no difference.
+
+- **Green**: safe for now, almost no encounter comes in the first 200 units.
+- **Yellow**: possible, about one in four has come by 300 units.
+- **Red**: likely. Half of them come by 360 units, and the chance keeps growing.
+
+**Risk** is the chance, if you trigger now and run straight on, that an encounter ruins the skip by coming during the Hold or while the chocobo turns at W1, even with the right Hold. If it is high, keep the Crusader in place with talks and get the encounter first. Next to it is the risk with a wait of 15 or 30 frames. 30 is about the longest you can wait and still get to the Priest in time. Encounters at the W2 and W3 corners are not counted, they add about 5%.
+
+After the trigger it shows how far you had run, and **Wait**: the frames you stood still. Each one lowers the risk, but leaves you less time to get to the Priest.
+
+The numbers come from 879 logged encounters on the PC version. An encounter is always random, so the widget cannot tell you exactly when it comes.
+
+### 8. Customise Widgets
 
 Press **F7** in-game to hide/show each widget, as well as change the text size.
 
@@ -115,7 +129,7 @@ If the widgets cover something you want to see in encounters, the triangle menu 
 
 ![The settings page in the F7 menu](docs/images/settings.jpg)
 
-### 8. Recording with OBS
+### 9. Recording with OBS
 
 OBS's Game Capture leaves out Fahrenheit's overlay by default, and the HUD with it. To record your practice with the HUD, tick **Capture third-party overlays (such as steam)** in the properties of the Game Capture source.
 

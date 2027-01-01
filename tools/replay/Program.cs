@@ -25,6 +25,7 @@ lines.MoveNext();
 var head = lines.Current.Split(',').Select((h, i) => (h, i)).ToDictionary(p => p.h, p => p.i);
 int lastBattle = -1;
 long? lastFrame = null;
+bool enc_on = false;
 (Positions at, int priority, int button) last = default;
 // The logger writes a row whenever anything changes, sometimes several per frame: use the last row of each frame
 // (the state at the end of the frame, as the mod sees it after the game's main loop).
@@ -41,6 +42,7 @@ foreach (var c in LastPerFrame()) {
     string F(string k) => head.TryGetValue(k, out int i) && i < c.Length ? c[i] : "";
     if (F("frame") == "") continue;
     long frame = long.Parse(F("frame"), inv);
+    enc_on = F("enc_on") == "1";
     int battle = F("battle") == "" ? 0 : int.Parse(F("battle"), inv);
     if (battle != lastBattle) {
         if (lastBattle != -1) det!.Battle(battle);
@@ -74,7 +76,8 @@ TurboCount t = turbo.Total;
 if (t.Presses > 0) Console.WriteLine($"turbo {t.Ms:F2} ms per press, {t.Presses} presses, skipped {t.SkipPct:F1}%, missed {t.MissPct:F1}%");
 
 void Step(long step, Positions at, int priority, int button) {
-    det!.Update(step, at, priority, button);
+    det!.Encounters.On = enc_on;
+    det.Update(step, at, priority, button);
     Show(step);
     turbo.Step(step, button != 0);
 }

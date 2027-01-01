@@ -32,6 +32,7 @@ public sealed unsafe partial class DjoseHudModule : FhModule {
     private BarsState? _bars;
     private Closeup[]  _closeups = [];
     private TurboStats _turbo_stats = TurboStats.NONE;
+    private EncounterState _encounters;
     private uint       _frame;
     private int        _attempt = 1;
     private bool       _on_map;
@@ -113,11 +114,12 @@ public sealed unsafe partial class DjoseHudModule : FhModule {
         log_settings();
         long step = counter + _clock.Extra;
         _speed_note.Step(counter, step, speed);
-        _det.Update(step, now.At, now.Priority, now.Button);
+        _det.Encounters.On = FhUtil.get_at<byte>(GameMemory.ENCOUNTERS_ON) != 0;
+        _det.Update(step, now.At, now.Priority, now.Button, now.PriestTalks);
         TurboStats turbo = turbo_step(step, speed);
         BarsState? bars  = _det.Bars;
         lock (_lock) {
-            _frame = counter; _on_map = true; _bars = bars; _turbo_stats = turbo;
+            _frame = counter; _on_map = true; _bars = bars; _turbo_stats = turbo; _encounters = _det.EncounterState;
             _extra_steps = _clock.Extra; _counter_jumps = _clock.Jumps;
             _trail.Add(now.At);
             if (_trail.Count > TRAIL + 1) _trail.RemoveAt(0);

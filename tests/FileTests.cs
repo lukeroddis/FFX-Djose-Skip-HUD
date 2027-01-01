@@ -8,13 +8,13 @@ public sealed class FileTests : IDisposable {
 
     private static readonly DateTime T1 = new(2026, 12, 26, 11, 0, 0), T2 = T1.AddHours(1);
     private static SessionRow Row(DateTime at, int ok) =>
-        new(at, at.AddMinutes(5), "0.3.0", "jp", 9, [ok, 1, 0, 0, 0, 2, 0], 74.02, 640, 21.4, 0.8, [(26, 7), (27, 3)], [(39, 4)], [9, 7, 2]);
+        new(at, at.AddMinutes(5), "0.3.0", "jp", 9, [ok, 1, 0, 0, 0, 2, 0], 74.02, 640, 21.4, 0.8, [(26, 7), (27, 3)], [(39, 4)], [9, 7, 2], [98.4, 60, 121.2], [0, 12]);
     private SessionFile NewFile() => new(Csv, SessionRow.Header, SessionRow.Modernise);
     private string[] Lines => File.ReadAllLines(Csv);
 
     [Fact]
     public void Session_line() {
-        Assert.Equal("2026-12-26 11:00:00,2026-12-26 11:05:00,0.3.0,jp,9,8,5,62.5,1,0,0,0,2,0,74.02,640,21.4,0.8,10,26,26x7 27x3,4,39,39x4,9,7,2,11.1", Row(T1, 5).ToLine());
+        Assert.Equal("2026-12-26 11:00:00,2026-12-26 11:05:00,0.3.0,jp,9,8,5,62.5,1,0,0,0,2,0,74.02,640,21.4,0.8,10,26,26x7 27x3,4,39,39x4,9,7,2,11.1,98,6", Row(T1, 5).ToLine());
         Assert.Equal(SessionRow.Header.Split(',').Length, Row(T1, 5).ToLine().Split(',').Length + 1);   // + the notes
         Assert.Contains(",,0,,,0,,,0,,,0,0,0,", (Row(T1, 5) with { TurboMs = null, Presses = 0, One = [], Two = [], Steps = [0, 0, 0] }).ToLine());
     }

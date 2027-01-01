@@ -16,6 +16,7 @@ internal sealed class Attempt(long trigger, long field, string spot) {
     public readonly long   TriggerField = field;
     public long  Trigger = trigger;   // moves up after a battle, whose frames do not count
     public long? Release;
+    public int     PausesInHold;         // the runners set off this many frames later than the Hold says
     /// <summary>The Hold as the race feels it: a frame less for each pause.</summary>
     public long? Hold;
 
@@ -33,7 +34,9 @@ internal sealed class Attempt(long trigger, long field, string spot) {
     public int     Battles;              // each one puts everyone back a frame, which the count does not show
     public long?   ResumedAt;            // when the field moved again after the last one
     public bool    EncounterInPrayer;
-    public int?    EncounterAfterRelease;   // this many frames after his release, if it was close
+    public int?    EncounterAfterRelease;   // this many frames after his release, if that is when the chocobo turns at W1
+    /// <summary>Every encounter after his release: frames after the trigger, and the corner it was near.</summary>
+    public readonly List<(long after, string? near)> LaterEncounters = [];
     public string? EncounterInCorner;       // the corner they were in, if any
 
     public HoldResult? HoldResult => Hold is long h ? Holds.Result(Spot, h) : null;
@@ -60,11 +63,15 @@ internal sealed class Attempt(long trigger, long field, string spot) {
             return new(Outcome.Encounter, $"encounter in the corner at {corner}", $"Hold {Hold} was right, but the encounter disturbed their turn and shifted the race");
 
         if (WrongHold() is FailReason hold) return hold;
+        if (right && LaterEncounters.Count > 0 && !pincer_right && Pincer.Gap is int off)   // even a frame off: without an encounter it is always right
+            return RaceWentWrong(Outcome.Other, $"the chocobo passed the Priest {Pincer.Order(off)} Clasko");
         if (W3.Verdict is Outcome w3 && Outcomes.IsWrongHold(w3) && !W3.JustAfterBattle)
             return RaceWentWrong(w3, W3.ChocoboFirst ? "the chocobo reached W3 first" : FormattableString.Invariant($"the chocobo was {W3.Behind} u behind Clasko at W3"));
         if (Pincer.Verdict is Outcome pincer && Outcomes.IsWrongHold(pincer))
             return RaceWentWrong(pincer, $"the chocobo passed the Priest {Pincer.Order(Pincer.Gap!.Value)} Clasko");
 
+        if (Stand.NotTalking && Pincer.Gap > 0)
+            return new(Outcome.PriestPosition, "Priest position", "Tidus was not talking to the Priest when they came" + (pincer_right ? "; the pincer was timed right" : ""));
         if (Stand.At is Vector2 at && Pincer.Gap > 0 && PriestAreas.Judge(at, Stand.BeforeElma) is { Works: false } stand)
             return new(Outcome.PriestPosition, "Priest position", stand.Text + (Stand.BeforeElma ? " (there before Elma)" : "") + (pincer_right ? "; the pincer was timed right" : ""));
         if (pincer_right && right)
@@ -78,7 +85,10 @@ internal sealed class Attempt(long trigger, long field, string spot) {
     public FailReason? WrongHold() => HoldResult is HoldResult h && Outcomes.IsWrongHold(h.Outcome) ? new(h.Outcome, h.Text, HoldAndNeed) : null;
 
     /// <summary>The race went as if the Hold was wrong.  If it was right, something else got in the way.</summary>
-    private FailReason RaceWentWrong(Outcome looks_like, string how) => HoldIsRight
-        ? new(Outcome.Other, "the race went wrong", $"Hold {Hold} was right, but {how}")
-        : new(looks_like, Holds.WrongHoldText(looks_like), how);
+    private FailReason RaceWentWrong(Outcome looks_like, string how) {
+        if (!HoldIsRight) return new(looks_like, Holds.WrongHoldText(looks_like), how);
+        if (LaterEncounters.Count == 0) return new(Outcome.Other, "the race went wrong", $"Hold {Hold} was right, but {how}");
+        string when = string.Join(" and ", LaterEncounters.Select(e => $"{e.after}{(e.near is string w ? $" (near {w})" : "")}"));
+        return new(Outcome.Encounter, "probably an encounter", $"Hold {Hold} was right, but {how}; {(LaterEncounters.Count == 1 ? "it" : "they")} came {when} frames after the trigger");
+    }
 }

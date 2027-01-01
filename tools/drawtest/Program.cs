@@ -34,7 +34,7 @@ unsafe class Program {
     // Where each widget is on the 1280 x 720 picture, and the setting that turns it on.  null: always on.
     static readonly (string name, string? setting, int x0, int y0, int x1, int y1)[] WIDGETS = [
         ("title", null, 400, 0, 850, 46), ("session chart", "show_stats", 0, 230, 420, 420), ("turbo", "show_turbo", 0, 230, 420, 470),
-        ("frame bars", "show_bars", 0, 370, 580, 720), ("log", "show_log", 860, 500, 1280, 720), ("road strip", "show_strip", 860, 0, 1280, 720)];
+        ("encounters", "show_encounters", 0, 180, 420, 470), ("frame bars", "show_bars", 0, 370, 580, 720), ("log", "show_log", 860, 500, 1280, 720), ("road strip", "show_strip", 860, 0, 1280, 720)];
 
     /// <summary>Draws one widget at a time and none at all, and checks the picture: that widget, the title, nothing else.</summary>
     static void check_widgets(Action draw) {
@@ -84,7 +84,7 @@ unsafe class Program {
             Paint.Boxes = null;
             ImGui.Render();
             tried++;
-            string? why = boxes.Count < 6 ? $"only {boxes.Count} boxes" : null;
+            string? why = boxes.Count < 7 ? $"only {boxes.Count} boxes" : null;
             for (int i = 0; i < boxes.Count; i++) {
                 var a = boxes[i];
                 if (a.min.X < 0 || a.min.Y < 0 || a.max.X > w || a.max.Y > h || a.max.X - a.min.X < 40 || a.max.Y - a.min.Y < 15) why ??= $"box {i} {a} off the screen or tiny";
@@ -163,7 +163,7 @@ unsafe class Program {
             Trail: [.. trail], Results: [5, 3, 3, 2, 1, 1, 0],
             Closeups: [new(Area.Crusader, new(-80, 0), 90f, 1f)],
             Turbo: new(74.35, 21.6, 0.9, [(26, 5), (27, 32), (28, 4)], [(39, 11), (40, 26), (41, 1)], [40, 33, 6]),
-            Frame: 5210, Attempt: 7, OnMap: true, ExtraSteps: 0, CounterJumps: 0);
+            Encounters: new(true, 74, 47, null, 0, "X-1"), Frame: 5210, Attempt: 7, OnMap: true, ExtraSteps: 0, CounterJumps: 0);
         only = names => {
             foreach (FieldInfo f in typeof(DjoseHudSettings).GetFields(ANY))
                 if (f.FieldType == typeof(FhSettingToggle)) f.SetValue(st, new FhSettingToggle(f.Name, names.Contains(f.Name)));
@@ -186,7 +186,7 @@ unsafe class Program {
         scene2 = () => state = state with {
             Results = [0, 0, 1, 0, 0, 0, 0],
             Bars = new(5000, 5190, 26, 25, 134, 186, 1, "X", "FAIL: Hold too long", false, false, false, Pauses: 1),
-            Turbo = TurboStats.NONE,
+            Turbo = TurboStats.NONE, Encounters = new(true, 341, 0, 118, 12, "X"),
             Closeups = [new(Area.Crusader, new(-80, 0), 90f, 0.5f), new(Area.W3, Highroad.W3, 70f, 1f), new(Area.Tidus, new(430, 660), 56f, 1f)],
         };
         var draw_hud = tm.GetMethod("draw_hud", ANY)!.CreateDelegate<Action<ImDrawListPtr, Vector2, HudState>>(m);

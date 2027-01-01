@@ -228,6 +228,88 @@ public class AttemptTests {
         Assert.Contains("Hold 132 was right, but it came 5 frames after his release and shifted the race", s.Last("RESULT"));
     }
 
+    [Theory]
+    [InlineData(0, 132, 141, 7, true)] [InlineData(0, 132, 142, 7, false)] [InlineData(-1, 136, 144, 6, true)] [InlineData(-1, 136, 145, 6, false)]
+    public void Encounter_after_the_chocobo_turned_at_W1_is_harmless(int stop, int hold, int at, int gap, bool ruined) {
+        Sim s = Sim.Setup(stop).Hold(hold, gap: gap).To(at).Encounter().Carried();
+        Assert.Equal(ruined, s.Last("Encounter").Contains("likely ruined"));
+        Ends(s, Outcome.Success, "SUCCESS");
+    }
+
+    [Theory]
+    [InlineData(390, false)] [InlineData(391, true)] [InlineData(397, true)] [InlineData(398, false)]
+    public void A_pause_in_the_Hold_moves_the_corners_a_frame(int at, bool corner) {
+        Sim s = new Sim().WalkTo(0).Talk().Cross(25);
+        s.Det.Paused();
+        s.Hold(133).To(at).Encounter().Stuck();   // 133 frames after the trigger, one lost to the pause: Hold 132
+        Assert.Contains("Hold 132: right", s.Text);
+        Assert.Equal(corner, s.Text.Contains("in the corner at W3"));
+    }
+
+    // ---- talking to the Priest, as his script says ----
+    /// <summary>He runs in late: still 15 u away when Clasko passes, and talks 3 frames later.</summary>
+    [Fact]
+    public void Priest_position_is_where_he_starts_to_talk() {
+        Sim s = Sim.Setup(0).Hold(132, side: 20, along: 2);
+        s.PriestTalks = false;
+        s.To(495).RunTo(8.5f, 2);
+        s.To(503);
+        Assert.DoesNotContain("Priest position", s.Text);
+        s.PriestTalks = true;
+        s.Carried(510);
+        Assert.Contains("Priest position: good (2.0 u past the Priest, 8.5 u right)", s.Text);
+        Assert.Equal([Outcome.Success], s.Results);
+    }
+
+    [Fact]
+    public void Never_talking_to_the_Priest_is_the_reason() {
+        Sim s = Sim.Setup(0).Hold(132);   // stands in a good place, but no text
+        s.PriestTalks = false;
+        s.Stuck();
+        Assert.Single(s.Log, l => l.Text == "Priest position: not talking to the Priest when they came" && l.Kind == LogKind.Bad);
+        Assert.Contains("FAIL, Priest position: Tidus was not talking to the Priest when they came; the pincer was timed right", s.Last("RESULT"));
+        Assert.Equal([Outcome.PriestPosition], s.Results);
+    }
+
+    /// <summary>Talking when Elma pushes him, or only after she has: her push changes which places work only in the first case.</summary>
+    [Theory]
+    [InlineData(true)] [InlineData(false)]
+    public void Elma_counts_only_when_he_is_already_talking(bool before) {
+        Sim s = Sim.Setup(0).Hold(132).To(470);
+        s.PriestTalks = before;
+        s.ElmaPushes(1);
+        s.PriestTalks = true;
+        s.Stuck();
+        Assert.Equal(before, s.Text.Contains("Elma pushed Tidus"));
+        Assert.Equal(before, s.Last("Priest position").Contains("there before Elma"));
+    }
+
+    /// <summary>Logged on 31 December, at 23:36 (a pause, W2 and nearly W3) and 23:50 (W2 alone): the chocobo came 3 frames after Clasko both times.</summary>
+    [Theory]
+    [InlineData(1, 182, 399)] [InlineData(0, 181, 297)]
+    public void Encounter_at_W2_from_X(int pauses, int first, int second) {
+        Sim s = new Sim().WalkTo(0).Talk().Cross(25);
+        for (int i = 0; i < pauses; i++) s.Det.Paused();
+        s.Hold(132 + pauses, gap: 3).To(first).Encounter().To(second).Encounter().Stuck();
+        Assert.Equal([Outcome.Encounter], s.Results);
+        Assert.Contains("W2", s.Last("RESULT"));
+        Assert.Contains("likely ruined", s.Text);
+    }
+
+    [Theory]
+    [InlineData(3)] [InlineData(5)]
+    public void Right_Hold_and_a_wrong_race_is_probably_an_encounter(int gap) {
+        Sim s = Sim.Setup(0).Hold(132, gap: gap).To(179).Encounter().To(399).Encounter().Stuck();   // both just beside the frames known to do harm
+        Assert.Equal([Outcome.Encounter], s.Results);
+        Assert.StartsWith($"RESULT: FAIL, probably an encounter: Hold 132 was right, but the chocobo passed the Priest {gap} frames after Clasko; they came 179 (near W2) and 399 (near W3) frames after the trigger (ended", s.Last("RESULT"));
+    }
+
+    [Fact]
+    public void One_encounter_far_from_a_corner_and_none_at_all() {
+        Assert.Contains("; it came 250 frames after the trigger", Sim.Setup(0).Hold(132, gap: 3).To(250).Encounter().Stuck().Last("RESULT"));
+        Assert.Contains("the race went wrong", Sim.Setup(0).Hold(132, gap: 3).Stuck().Last("RESULT"));
+    }
+
     [Fact]
     public void Later_encounter_does_not_stop_a_success_or_change_the_counts() {
         Sim s = Sim.Setup(0).Hold(132).To(200).Encounter().Carried();

@@ -36,6 +36,7 @@ which Hold is right, or what a Hold is called | `djose/logic/holds.cs`
 what counts as a talk, an overstep, a success | `djose/logic/detector.cs`
 the reason given for a fail | `djose/logic/attempt.cs` (`Reason`: the first that fits wins)
 W3, the pincer, encounters in a corner | `djose/logic/race.cs`
+how likely an encounter is, and the wait after the trigger | `djose/logic/encounters.cs`
 where to stand by the Priest | `djose/logic/priest.cs`, with the areas in `stand_data.cs`
 the Frame Widget's texts and blocks | `djose/widgets/bars_view.cs`
 where a widget goes on the screen | `djose/draw/hud.cs`
@@ -100,6 +101,7 @@ Nothing here does this yet, but the code is laid out for it. Another skip can us
 - the success chart (`ChartView`, `ChartWidget`): give it your own outcomes and colours
 - the log widget and log file (`LogLine`, `LogView`, `LogWidget`, `LogGate`), and the sessions file (`SessionFile`): give it your own columns
 - the map's building blocks (`MapPaint`) and the zoom-in boxes (`ZoomBoxes`): give them your own outline, characters and areas
+- the distance run since the last encounter (`RunMeter`): how likely one is differs in every area
 - the rule for where its widgets show (`AreaRule`): give it your own area numbers
 - step counting (`StepClock`), pauses, language, the camera, geometry and the memory addresses
 

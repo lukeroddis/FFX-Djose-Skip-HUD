@@ -23,7 +23,7 @@ public sealed unsafe partial class DjoseHudModule {
     }
 
     private HudState current_state() {
-        lock (_lock) return new(_widgets, _covered || CoverRule.ByEscapeMenu(_on_map, Environment.TickCount64 - _ran_at), _area, [.. _log], _bars, [.. _trail], [.. _results], _closeups, _turbo_stats, _frame, _attempt, _on_map, _extra_steps, _counter_jumps);
+        lock (_lock) return new(_widgets, _covered || CoverRule.ByEscapeMenu(_on_map, Environment.TickCount64 - _ran_at), _area, [.. _log], _bars, [.. _trail], [.. _results], _closeups, _turbo_stats, _encounters, _frame, _attempt, _on_map, _extra_steps, _counter_jumps);
     }
 
     /// <summary>The whole HUD.</summary>
@@ -55,8 +55,9 @@ public sealed unsafe partial class DjoseHudModule {
         bool       show_bars = st.show_bars.get();
         // the bars keep their place while they are hidden, so the others do not jump when they show
         LeftSide left = LeftSide.From(display.Y, under + 8f, k, st.show_stats.get() ? ChartWidget.Height(chart) : 0f,
-            st.show_turbo.get() ? TurboWidget.Height(rows) : 0f, show_bars ? bars_height(view) * LeftSide.BARS_K : 0f);
+            st.show_encounters.get() ? EncounterWidget.HEIGHT : 0f, st.show_turbo.get() ? TurboWidget.Height(rows) : 0f, show_bars ? bars_height(view) * LeftSide.BARS_K : 0f);
         if (st.show_stats.get()) ChartWidget.Draw(dl, new(LeftSide.EDGE, left.ChartTop), left.K, chart);
+        if (st.show_encounters.get()) EncounterWidget.Draw(dl, new(LeftSide.EDGE, left.EncountersTop), left.K, EncounterView.From(s.Encounters));
         if (st.show_turbo.get()) TurboWidget.Draw(dl, new(LeftSide.EDGE, left.TurboTop), left.K, rows);
 
         // bottom left, near the dialogue and the characters' feet, a size up from the log

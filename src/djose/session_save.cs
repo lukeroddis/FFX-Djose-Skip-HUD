@@ -38,7 +38,7 @@ public sealed unsafe partial class DjoseHudModule {
 
         TurboStats s; int[] results;
         lock (_lock) { s = _turbo_stats; results = [.. _results]; }
-        SessionRow row = new(_started, now, VERSION, Language.Current ?? "", _attempts, results, s.Ms, s.Presses, s.SkipPct, s.MissPct, s.One, s.Two, s.Steps);
+        SessionRow row = new(_started, now, VERSION, Language.Current ?? "", _attempts, results, s.Ms, s.Presses, s.SkipPct, s.MissPct, s.One, s.Two, s.Steps, [.. _det.Encounters.Runs], [.. _det.Encounters.Waits]);
         string line = (row with { Updated = default }).ToLine();
         if (row.Empty || line == _saved_line) return;
         _saving = _saving.ContinueWith(_ => {

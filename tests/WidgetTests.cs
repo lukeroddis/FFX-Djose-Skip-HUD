@@ -176,7 +176,7 @@ public class WidgetTests {
     // ---- where they go ----
     [Fact]
     public void Left_side_at_normal_size_is_in_the_middle() {
-        LeftSide l = LeftSide.From(1080, 60, 1f, 176, 128, 340);
+        LeftSide l = LeftSide.From(1080, 60, 1f, 176, 0, 128, 340);
         Assert.Equal((1f, 398f, 582f), (l.K, l.ChartTop, l.TurboTop));
     }
 
@@ -185,11 +185,23 @@ public class WidgetTests {
     public void Left_side_never_overlaps(int height) {
         for (float k = 0.6f; k < 1.8f; k += 0.05f)
             foreach ((float chart, float turbo, float bars) in new[] { (196f, 128f, 350f), (176f, 0f, 350f), (0f, 128f, 350f), (196f, 128f, 0f), (0f, 0f, 350f), (196f, 128f, 500f) }) {
-                LeftSide l = LeftSide.From(height, 60, k, chart, turbo, bars);
+                LeftSide l = LeftSide.From(height, 60, k, chart, 0, turbo, bars);
                 float bars_top = height - 16 - bars * l.K, turbo_end = l.TurboTop + turbo * l.K, chart_end = l.ChartTop + chart * l.K;
                 Assert.InRange(l.K, 0.5f, k);
                 if (chart > 0) { Assert.True(l.ChartTop >= 59.9f); Assert.True(chart_end <= (turbo > 0 ? l.TurboTop : bars_top) + 0.1f); }
                 if (turbo > 0) { Assert.True(l.TurboTop >= 59.9f); Assert.True(turbo_end <= bars_top + 0.1f); }
+            }
+    }
+
+    [Fact]
+    public void The_encounter_widget_is_between_the_chart_and_the_turbo() {
+        foreach (int height in new[] { 720, 1080, 1440 })
+            for (float k = 0.6f; k < 1.8f; k += 0.05f) {
+                LeftSide l = LeftSide.From(height, 80, k, 196, 88, 128, 350);
+                Assert.True(l.ChartTop >= 79.9f);
+                Assert.Equal(l.ChartTop + (196 + LeftSide.GAP) * l.K, l.EncountersTop, 0.1f);
+                Assert.Equal(l.EncountersTop + (88 + LeftSide.GAP) * l.K, l.TurboTop, 0.1f);
+                Assert.True(l.TurboTop + 128 * l.K <= height - 16 - 350 * l.K + 0.1f);
             }
     }
 

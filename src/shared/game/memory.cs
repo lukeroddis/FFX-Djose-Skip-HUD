@@ -8,6 +8,7 @@ internal static class GameMemory {
     public const nint FRAME_COUNTER = 0x88FBAC;  // uint, +1 per game logic frame
     public const nint BATTLE_STATE  = 0xD2A8E0;  // byte, 0 on the field
     public const nint AREA          = 0xD2CA90;  // ushort, the number of the area the game is in, 23 at the title screen
+    public const nint ENCOUNTERS_ON = 0x8421D8;  // byte, 1 on, 0 off (PC Booster)
     public const nint GAME_SPEED    = 0x8E82B4;  // byte, 0 normal, 1 = x2, 2 = x4 (PC Booster)
     public const nint STEPS_LEFT    = 0xEFB808;  // int, steps the main loop still has to run in this frame
     // ints, not 0 while the field stands still: the triangle menu, the pause, and one more the main loop checks with them.
