@@ -117,7 +117,7 @@ A bar that fills as you run, to help you judge when the next encounter may come.
 
 **The strip at the bottom** is the race from the trigger to the Priest. An encounter in a red part ruins the skip: the wide one is his prayer and W1, the thin ones are W2 and W3. Each encounter you get leaves a mark, red if it hit one of them.
 
-After the trigger it shows how far you had run, and **Wait**: the frames you stood still. Each one lowers the risk, but leaves you less time to get to the Priest.
+After the trigger it shows how far you had run, and **Wait**: the frames you stood still. Each one lowers the risk, but leaves you less time to get to the Priest. Pausing the game does not count as a wait and does not change the risk.
 
 ![The Encounter Widget in a successful skip from X with two encounters that did no harm (the battles are cut out)](docs/images/encounter-widget.gif)
 

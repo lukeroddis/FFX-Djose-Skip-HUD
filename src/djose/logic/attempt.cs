@@ -16,7 +16,8 @@ internal sealed class Attempt(long trigger, long field, string spot) {
     public readonly long   TriggerField = field;
     public long  Trigger = trigger;   // moves up after a battle, whose frames do not count
     public long? Release;
-    public int     PausesInHold;         // the runners set off this many frames later than the Hold says
+    public int     Pauses;               // since the trigger: everyone is a frame behind for each
+    public int     PausesInHold;         // those of them before the release
     /// <summary>The Hold as the race feels it: a frame less for each pause.</summary>
     public long? Hold;
 

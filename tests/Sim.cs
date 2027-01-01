@@ -98,12 +98,19 @@ internal sealed class Sim {
     /// <param name="gap">frames between Clasko and the chocobo at the Priest</param>
     /// <param name="side">where Tidus stands by the Priest: to the side of the route</param>
     /// <param name="along">and along it</param>
-    public Sim Hold(int hold, double w3 = 12.8, int gap = 7, float side = 8.5f, float along = 2f) {
+    /// <param name="pauses">so many pauses on the way, each with its frame in which nobody moves</param>
+    public Sim Hold(int hold, double w3 = 12.8, int gap = 7, float side = 8.5f, float along = 2f, int pauses = 0) {
         StartRace(w3, gap, side, along);
-        while (Step < TrigAt + hold - 1) Tick(7, H + 0.1f);
+        while (Step < TrigAt + hold - 1) {
+            Tick(7, H + 0.1f);
+            if (pauses > 0 && (Step - TrigAt) % 10 == 0) { PauseOnce(7, H + 0.1f); pauses--; }
+        }
         _cs += (float)Highroad.GRID_STEP; Tick();
         return this;
     }
+
+    /// <summary>A pause as the race sees it: one frame counts, but nobody moves in it.</summary>
+    public Sim PauseOnce(int prio = 0, float crot = H) { TrigAt++; Tick(prio, crot); Det.Paused(); return this; }
 
     public Sim StartRace(double w3 = 12.8, int gap = 7, float side = 8.5f, float along = 2f) {
         double r = PriestAreas.ROUTE_BEARING * Math.PI / 180;

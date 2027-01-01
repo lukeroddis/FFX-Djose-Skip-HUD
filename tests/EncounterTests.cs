@@ -66,6 +66,45 @@ public class EncounterTests {
         Assert.Equal("Encounters are off", EncounterView.From(_watch.State("X")).Head);
     }
 
+    /// <summary>Nobody moves in the frame a pause starts, the chocobo neither: no wait, and the danger ends as much later.</summary>
+    [Theory]
+    [InlineData(1, 0)] [InlineData(6, 0)] [InlineData(7, 3)]
+    public void A_pause_is_no_wait(int in_hold, int after) {
+        Sim Play(bool pause) {
+            Sim s = new(); s.Det.Encounters.On = true;
+            s.WalkTo(0).Talk().Cross(25);
+            float before = 0f;
+            s.OnTick = () => {
+                Assert.Equal(0, s.Det.EncounterState.Wait);   // not for a moment either
+                float now = EncounterView.From(s.Det.EncounterState).Race.Now!.Value;
+                Assert.InRange(now - before, 0f, 1.5f / RaceStrip.END);
+                before = now;
+            };
+            s.Hold(132, pauses: pause ? in_hold : 0);
+            for (int i = 0; i < after; i++) { s.To(150 + 5 * i); if (pause) s.PauseOnce(); }
+            return s.To(181);
+        }
+        Sim a = Play(false), b = Play(true);
+        EncounterState x = a.Det.EncounterState, y = b.Det.EncounterState;
+        Assert.Contains($"Pause {in_hold})", b.Last("Hold 132: right"));
+        Assert.Equal((x.Frame, x.Wait), (y.Frame, y.Wait));
+        Assert.Equal(x.Run, y.Run, 0.01);
+        Assert.Equal(Under(EncounterView.From(x)), Under(EncounterView.From(y)));
+        Assert.DoesNotContain("Waited", b.Text);
+        a.Encounter(); b.Encounter();
+        Assert.Contains("in the corner at W2", a.Last("Encounter"));
+        Assert.Contains("in the corner at W2", b.Last("Encounter"));
+        Assert.Equal(a.Det.EncounterState.Came!, b.Det.EncounterState.Came!);
+    }
+
+    [Fact]
+    public void A_wait_with_pauses_in_it_counts_only_the_wait() {
+        Run(2); _watch.Trigger("X");
+        for (int n = 1; n <= 10; n++) { Run(0, n); if (n is 4 or 8) { Run(0, n); _watch.Paused(); } }
+        for (int n = 11; n < 142; n++) Run(1.8f, n);
+        Assert.Equal(10, Run(1.8f, 142));
+    }
+
     // ---- in the log ----
     [Fact]
     public void The_log_has_the_distances() {

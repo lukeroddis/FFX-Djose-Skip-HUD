@@ -62,6 +62,7 @@ internal sealed class EncounterWatch {
     private Vector2 _tidus;
     private double? _at_trigger;
     private int     _wait;
+    private bool    _stood;      // in the last step: counted once the next one shows that it was not a pause
     private string  _spot = "X";
     private long?   _frame;
     private readonly List<long> _came = [];
@@ -72,23 +73,31 @@ internal sealed class EncounterWatch {
         new(On, Run, Vector2.Distance(_tidus, Geometry.Nearest(Highroad.TRIGGER, _tidus)), _at_trigger, _wait, _at_trigger == null ? spot ?? "X" : _spot, _frame, [.. _came]);
 
     /// <summary>One game step.</summary>
-    /// <param name="after_trigger">steps since the trigger; null: before it</param>
+    /// <param name="after_trigger">steps since the trigger, without one for each pause; null: before it</param>
     /// <param name="talking">the Priest's text is open: he can be pushed along, but no encounter can come</param>
     /// <returns>The wait in steps, once, when it is over.</returns>
     public int? Step(Vector2 tidus, long? after_trigger, bool talking = false) {
         _tidus = tidus;
+        CountStood();
         if (!On) { _run.Reset(); _waiting = false; return null; }
         if (after_trigger is long f && _at_trigger != null) _frame = f;
         if (talking) { _run.Pushed(tidus); return null; }
         bool moved = _run.Step(tidus);
         if (!_waiting || after_trigger is not long n || n < 1) return null;
         if (n >= EncounterRisk.ClearAt(_spot)) return WaitOver();
-        if (!moved) _wait++;
+        _stood = !moved;
         return null;
     }
 
+    /// <summary>
+    ///     The game was paused.  Nobody moved in the step before it, the chocobo neither, so it was no wait: the danger ends a
+    ///     step later, and Tidus has run just as far by then.
+    /// </summary>
+    public void Paused() => _stood = false;
+    private void CountStood() { if (_stood) _wait++; _stood = false; }
+
     public void Trigger(string spot) {
-        _spot = spot; _wait = 0; _at_trigger = null; _frame = null; _came.Clear();
+        _spot = spot; _wait = 0; _stood = false; _at_trigger = null; _frame = null; _came.Clear();
         if (!On) return;
         _at_trigger = Run; _waiting = true;
         Runs.Add(Run);
@@ -105,7 +114,7 @@ internal sealed class EncounterWatch {
     public void Lost() => _run.Reset();
 
     /// <summary>A new attempt.</summary>
-    public void Restart() { _run.Reset(); _at_trigger = null; _wait = 0; _waiting = false; _frame = null; _came.Clear(); }
+    public void Restart() { _run.Reset(); _at_trigger = null; _wait = 0; _stood = false; _waiting = false; _frame = null; _came.Clear(); }
 
-    private int WaitOver() { _waiting = false; Waits.Add(_wait); return _wait; }
+    private int WaitOver() { CountStood(); _waiting = false; Waits.Add(_wait); return _wait; }
 }

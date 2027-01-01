@@ -3,6 +3,11 @@
 The version shows in the HUD's title, at the top of every log, in the sessions file and in
 Fahrenheit's mod list. The middle number goes up for new features, the last one for fixes. 1.0.0 will be the first release.
 
+## 0.5.1 (not released yet)
+
+- Encounter Widget: a pause no longer adds a frame to Wait or lowers the Risk. Everyone stands still in the frame a pause starts, so Tidus has
+  run just as far when the danger is over. The strip at the bottom, and the warnings about W1, W2 and W3, leave out the frames of every pause too
+
 ## 0.5.0 (2027-01-01)
 
 - The widgets are only on screen on the Djose Highroad, and for 10 seconds after you leave it. They stay up through a soft reset, on

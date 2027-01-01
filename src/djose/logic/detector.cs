@@ -69,7 +69,7 @@ internal sealed class Detector(Action<LogLine> emit) {
     /// <param name="priest">the Priest's text is open; null: not known (a recording)</param>
     public void Update(long step, in Positions at, int priority = 0, int button = 0, bool? priest = null) {
         double along = Highroad.OnRoad(at.Crusader).along;
-        long? after_trigger = _resume_pending ? null : step - _attempt?.Trigger;   // just after a battle its steps are still in there
+        long? after_trigger = _resume_pending ? null : step - _attempt?.Trigger - _attempt?.Pauses;   // just after a battle its steps are still in there
         if (Encounters.Step(at.Tidus, after_trigger, priest == true || _talk is { ResultGood: true }) is int wait) SayWait(step, wait);
         if (_attempt != null && Vector2.Distance(at.Tidus, Highroad.PRIEST) < 200) _attempt.LastNearPriest = at.Tidus;
         if (priest == true && _priest_talks != true && _attempt is Attempt t) Say(step, $"Talking to the Priest {step - t.Trigger} frames after the trigger", LogKind.Info);
@@ -120,7 +120,11 @@ internal sealed class Detector(Action<LogLine> emit) {
     ///     still go on, so the race runs as if the Hold were a frame shorter, for each pause.  (Seen 2026-12-30 in six attempts: 133
     ///     from X with one pause raced exactly like 132, 136 from X-1 with four like 132.)  After the release it changed nothing.
     /// </summary>
-    public void Paused() { if (_holding_since != null) _talk!.Pauses++; }
+    public void Paused() {
+        if (_holding_since != null) _talk!.Pauses++;
+        if (_attempt != null) _attempt.Pauses++;
+        Encounters.Paused();
+    }
 
     // ---- writing to the log ----
     // A talk is one line, written when its text closes and the length is known; anything else that happens first (a
@@ -339,11 +343,11 @@ internal sealed class Detector(Action<LogLine> emit) {
                                                                               : ($"{since_talk} frames after the last talk", false);
         }
 
-        long after = step - a.Trigger, in_race = after - a.PausesInHold - a.LaterEncounters.Count;   // a pause or an earlier encounter puts everyone a frame behind
+        long after = step - a.Trigger, in_race = after - a.Pauses - a.LaterEncounters.Count;   // a pause or an earlier encounter puts everyone a frame behind
         Encounters.Came(in_race);
         string when = $"{after} frames after the trigger";
         bool ruined = false;
-        if (step - a.Release is long since && Corners.AtW1(a.Spot, since)) {
+        if (step - a.Release - (a.Pauses - a.PausesInHold) is long since && Corners.AtW1(a.Spot, since)) {
             a.EncounterAfterRelease = (int)since;
             when += $", only {since} after his release: likely ruined"; ruined = true;
         }
