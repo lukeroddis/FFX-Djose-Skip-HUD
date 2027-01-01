@@ -15,6 +15,7 @@ internal sealed class Sim {
 
     public long Step = 1000, TalkAt, TrigAt;
     public bool? PriestTalks;                   // his text is open; null: not known
+    public Action? OnTick;
     public int  Speed;                          // the PC Booster's: 0 off, 1 = x2, 2 = x4
     public readonly StepClock<Positions> Clock = new();
     private int  _left, _burst, _skip;
@@ -47,6 +48,7 @@ internal sealed class Sim {
         _left--;
         if (!Clock.Step((uint)_counter, _left, Speed, false, Now(crot))) return;
         Det.Update(_counter + Clock.Extra, Now(crot), prio, btn, PriestTalks);
+        OnTick?.Invoke();
     }
     private Positions Now(float crot) => new(_tid, Crusader, crot, _choco, _clasko, _elma);
 
@@ -161,7 +163,7 @@ internal sealed class Sim {
     /// <summary>An encounter here.  The field takes 5 frames to move again; none of the battle counts.</summary>
     public Sim Encounter(int frames = 300) {
         long before = Step; bool racing = _racing;
-        Det.Battle(1); Step += frames; Det.Battle(0);
+        Det.Battle(1); Step += frames; Det.Battle(0); Det.Lost();   // the road loads again after a battle
         _racing = false; Wait(5); _racing = racing;
         long lost = Step - before; TalkAt += lost; TrigAt += lost;
         return this;

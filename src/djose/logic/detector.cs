@@ -69,7 +69,8 @@ internal sealed class Detector(Action<LogLine> emit) {
     /// <param name="priest">the Priest's text is open; null: not known (a recording)</param>
     public void Update(long step, in Positions at, int priority = 0, int button = 0, bool? priest = null) {
         double along = Highroad.OnRoad(at.Crusader).along;
-        if (Encounters.Step(at.Tidus, step - _attempt?.Trigger, priest == true || _talk is { ResultGood: true }) is int wait) SayWait(step, wait);
+        long? after_trigger = _resume_pending ? null : step - _attempt?.Trigger;   // just after a battle its steps are still in there
+        if (Encounters.Step(at.Tidus, after_trigger, priest == true || _talk is { ResultGood: true }) is int wait) SayWait(step, wait);
         if (_attempt != null && Vector2.Distance(at.Tidus, Highroad.PRIEST) < 200) _attempt.LastNearPriest = at.Tidus;
         if (priest == true && _priest_talks != true && _attempt is Attempt t) Say(step, $"Talking to the Priest {step - t.Trigger} frames after the trigger", LogKind.Info);
         _priest_talks = priest;
@@ -100,7 +101,7 @@ internal sealed class Detector(Action<LogLine> emit) {
     /// <summary>The Crusader or Tidus is not there (another map, a load): forget the last step.</summary>
     public void Lost() {
         if (_prev != null) _along_before_gap = _prev.Along;
-        Encounters.Restart();
+        Encounters.Lost();
         _prev = null;
     }
 

@@ -101,7 +101,10 @@ internal sealed class EncounterWatch {
     /// <returns>The wait in steps, if it was still going.</returns>
     public int? Encounter() { _run.Reset(); return _waiting ? WaitOver() : null; }
 
-    /// <summary>A soft reset or another map.</summary>
+    /// <summary>The map is gone, or loads again, as after every battle: only the distance starts again.</summary>
+    public void Lost() => _run.Reset();
+
+    /// <summary>A new attempt.</summary>
     public void Restart() { _run.Reset(); _at_trigger = null; _wait = 0; _waiting = false; _frame = null; _came.Clear(); }
 
     private int WaitOver() { _waiting = false; Waits.Add(_wait); return _wait; }

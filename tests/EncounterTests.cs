@@ -140,7 +140,16 @@ public class EncounterTests {
         RaceStrip r = EncounterView.From(s.Det.EncounterState).Race;
         Assert.Null(r.Now); Assert.Empty(r.Came); Assert.Equal(["prayer + W1", "W2", "W3"], r.Dangers.Select(d => d.label));
 
-        s.Cross(25).Hold(132).To(181).Encounter().To(297).Encounter().To(400);
+        s.Cross(25);
+        float before = 0f;
+        s.OnTick = () => {   // it fills step by step, also through the battles and the loads after them
+            float now = EncounterView.From(s.Det.EncounterState).Race.Now!.Value;
+            Assert.InRange(now - before, 0f, 2.5f / RaceStrip.END);
+            before = now;
+        };
+        s.Hold(132).To(181).Encounter().To(297).Encounter().To(400);
+        s.OnTick = null;
+        Assert.NotNull(s.Det.EncounterState.AtTrigger);
         Assert.Equal([181, 296], s.Det.EncounterState.Came!);   // the first put everyone a frame behind, so the second is a frame earlier in the race
         r = EncounterView.From(s.Det.EncounterState).Race;
         Assert.Equal([true, false], r.Came.Select(c => c.bad));

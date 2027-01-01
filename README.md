@@ -26,7 +26,7 @@ It is a mod for the [Fahrenheit](https://github.com/fahrenheit-crew/fahrenheit) 
 
 1. Install [Fahrenheit](https://github.com/fahrenheit-crew/fahrenheit/blob/main/docs/guides/guide-install.md), following their instructions for setting up.
 2. *Optional:* To launch from Steam (e.g. to use their Turbo), `Games -> Add a Non-Steam Game to My Library -> Browse` for the `fhstart` executable.
-3. Download the latest zip (e.g. `djosehud_v0.4.2.zip`) from the [Releases](https://github.com/lukeroddis/FFX-Djose-Skip-HUD/releases) page.
+3. Download the latest zip (e.g. `djosehud_v0.5.0.zip`) from the [Releases](https://github.com/lukeroddis/FFX-Djose-Skip-HUD/releases) page.
 4. Launch Fahrenheit `fhstart` (from Steam if applicable), use the `Mods > Install Mod` command to install the zip you downloaded
 5. *Optional:* Install the [Extra Fixes and Patches](https://github.com/fahrenheit-crew/fh-mods-efp/releases/) mod in the same way. This enables a Soft Reset feature to allow for logging multiple attempts in one session.
 6. Check the Enabled box for Djose Skip Practice HUD, and launch Final Fantasy X.
@@ -113,11 +113,13 @@ A bar that fills as you run, to help you judge when the next encounter may come.
 - **Yellow**: possible, about one in four has come by 300 units.
 - **Red**: likely. Half of them come by 360 units, and the chance keeps growing.
 
-**Risk** is the chance, if you trigger now and run straight on, that an encounter ruins the skip by coming during the Hold, or while they turn at W1, W2 or W3, even with the right Hold. If it is high, keep the Crusader in place with talks and get the encounter first. Next to it is the risk with a wait of 15 or 30 frames. 30 is about the longest you can wait and still get to the Priest in time. About 7% of it from X, or 10% from X-1, is for W2 and W3: no wait before W1 makes that smaller.
+**Risk** is the chance, if you trigger now and run straight on, that an encounter ruins the skip by coming during the Hold, or while they turn at W1, W2 or W3, even with the right Hold. If it is high, keep the Crusader in place with talks and get the encounter first. Next to it is the risk with a wait of 15 or 30 frames. 30 is about the longest you can wait and still get to the Priest in time. About 7% of it from X, or 10% from X-1, is for W2 and W3: no wait before W1 makes that smaller. So the risk drops a few points when the Crusader steps from X-1 to X: the Hold from X is 4 frames shorter, and fewer frames at W2 and W3 can ruin it.
 
 **The strip at the bottom** is the race from the trigger to the Priest. An encounter in a red part ruins the skip: the wide one is his prayer and W1, the thin ones are W2 and W3. Each encounter you get leaves a mark, red if it hit one of them.
 
 After the trigger it shows how far you had run, and **Wait**: the frames you stood still. Each one lowers the risk, but leaves you less time to get to the Priest.
+
+![The Encounter Widget in a successful skip from X with two encounters that did no harm (the battles are cut out)](docs/images/encounter-widget.gif)
 
 The numbers come from 879 logged encounters on the PC version. An encounter is always random, so the widget cannot tell you exactly when it comes.
 

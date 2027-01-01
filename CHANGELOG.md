@@ -3,7 +3,7 @@
 The version shows in the HUD's title, at the top of every log, in the sessions file and in
 Fahrenheit's mod list. The middle number goes up for new features, the last one for fixes. 1.0.0 will be the first release.
 
-## 0.5.0 (not released yet)
+## 0.5.0 (2027-01-01)
 
 - The widgets are only on screen on the Djose Highroad, and for 10 seconds after you leave it. They stay up through a soft reset, on
   the title screen and in the load menu, for as long as you like. The title is still on screen everywhere, and the session's numbers are kept wherever you go
