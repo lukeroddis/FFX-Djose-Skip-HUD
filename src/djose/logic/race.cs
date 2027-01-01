@@ -101,18 +101,24 @@ internal sealed class Pincer {
 ///     also seen in logs).  At W1 the chocobo turns as soon as the Crusader lets him go, so that one counts from his release.
 /// </summary>
 internal static class Corners {
-    // simulated, except 181 at W2 from X: logged twice, both with the chocobo 3 frames after Clasko
+    // Worked out from the chase: everyone stands a frame further back after a battle but faces the way he had already turned,
+    // so whoever is turning cuts the corner.  It gives the logged pincer exactly in 154 of 159 attempts (2027-01-01).
     private static readonly (string spot, int from, int to, string where)[] ALL = [
-        ("X", 181, 183, "W2"), ("X", 390, 396, "W3"), ("X-1", 183, 186, "W2"), ("X-1", 389, 394, "W3")];
+        ("X", 181, 182, "W2"), ("X", 388, 395, "W3"), ("X-1", 181, 185, "W2"), ("X-1", 387, 393, "W3")];
 
-    /// <summary>
-    ///     Is the chocobo turning at W1 this many frames after the release?  Logged: harmless at 0, 9, 10 and later from X-1;
-    ///     1 ruined it the only time it was seen there.
-    /// </summary>
+    private const int W1_LAST_X = 9, W1_LAST_X1 = 8;   // frames after the release
+
+    /// <summary>Is the chocobo turning at W1 this many frames after the release?</summary>
     public static bool AtW1(string spot, long after_release) =>
-        spot == "X-1" ? after_release is >= 1 and <= 8 : after_release is >= 2 and <= 9;
+        after_release >= 1 && after_release <= (spot == "X-1" ? W1_LAST_X1 : W1_LAST_X);
 
-    /// <summary>The corner whose frames this is close to, or null.  They are simulated, so an encounter just beside them may still be to blame.</summary>
+    /// <summary>Every stretch where an encounter ruins the right Hold, in frames after the trigger: his prayer with W1, W2 and W3.</summary>
+    public static (int from, int to, string what)[] Dangers(string spot) {
+        string s = spot == "X-1" ? spot : "X";
+        return [(1, Holds.NEEDED[s] + (s == "X-1" ? W1_LAST_X1 : W1_LAST_X), "prayer + W1"), .. ALL.Where(c => c.spot == s).Select(c => (c.from, c.to, c.where))];
+    }
+
+    /// <summary>The corner whose frames this is close to, or null.  The frames are worked out, so an encounter just beside them may still be to blame.</summary>
     public static string? Near(string spot, long frame) {
         const int CLOSE = 10;
         int hold = Holds.NEEDED.GetValueOrDefault(spot);

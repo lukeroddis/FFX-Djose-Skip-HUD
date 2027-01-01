@@ -2,10 +2,11 @@
 
 namespace DjoseHud;
 
-/// <summary>Draws the Encounter Widget: a bar that fills as Tidus runs, over the parts where an encounter is safe, possible or likely.</summary>
+/// <summary>Draws the Encounter Widget: a bar that fills as Tidus runs, over the parts where an encounter is safe, possible or likely,
+/// and under it the race from the trigger to the Priest, with the moments an encounter ruins it in red.</summary>
 internal static class EncounterWidget {
     /// <summary>At normal size.</summary>
-    public const float HEIGHT = 88f;
+    public const float HEIGHT = 120f;
 
     /// <param name="at">its top left corner</param>
     /// <param name="k">size: 1 = normal</param>
@@ -28,6 +29,23 @@ internal static class EncounterWidget {
         foreach ((string s, uint col) in view.Cells) {
             Paint.Text(dl, new(x, at.Y + 58f * k), s, t, col);
             x += Paint.Measure(s, t).X + 18f * k;
+        }
+        race(dl, at + new Vector2(pad, 84f * k), size.X, k, view.Race);
+    }
+
+    private static void race(ImDrawListPtr dl, Vector2 at, float w, float k, RaceStrip race) {
+        float h = 9f * k, t = 12f * k;
+        dl.AddRectFilled(at, at + new Vector2(w, h), Col.Fade(Col.WHITE, 0.12f));
+        if (race.Now is float now) dl.AddRectFilled(at, at + new Vector2(w * now, h), Col.Fade(Col.WHITE, 0.3f));
+        foreach ((float from, float to, string label) in race.Dangers) {
+            float a = w * from, b = Math.Max(w * to, a + 3f * k), lw = Paint.Measure(label, t).X;   // W2 is only 2 frames: wide enough to see
+            dl.AddRectFilled(at + new Vector2(a, 0f), at + new Vector2(b, h), Col.Fade(Col.RED, 0.75f));
+            Paint.Text(dl, at + new Vector2(Math.Max(0f, (a + b - lw) / 2f), h + 3f * k), label, t, Col.GREY);
+        }
+        Paint.Text(dl, at + new Vector2(w - Paint.Measure("Priest", t).X, h + 3f * k), "Priest", t, Col.GREY);
+        foreach ((float x, bool bad) in race.Came) {   // each encounter: a tick through the strip, red if it hit a danger
+            Vector2 c = at + new Vector2(w * x, 0f);
+            dl.AddRectFilled(c - new Vector2(1.5f * k, 4f * k), c + new Vector2(1.5f * k, h + 3f * k), bad ? Col.RED : Col.WHITE);
         }
     }
 }

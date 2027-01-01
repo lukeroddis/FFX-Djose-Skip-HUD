@@ -338,19 +338,19 @@ internal sealed class Detector(Action<LogLine> emit) {
                                                                               : ($"{since_talk} frames after the last talk", false);
         }
 
-        long after = step - a.Trigger;
+        long after = step - a.Trigger, in_race = after - a.PausesInHold - a.LaterEncounters.Count;   // a pause or an earlier encounter puts everyone a frame behind
+        Encounters.Came(in_race);
         string when = $"{after} frames after the trigger";
         bool ruined = false;
         if (step - a.Release is long since && Corners.AtW1(a.Spot, since)) {
             a.EncounterAfterRelease = (int)since;
             when += $", only {since} after his release: likely ruined"; ruined = true;
         }
-        else if (a.HoldIsRight && Corners.At(a.Spot, after + a.Battles - a.PausesInHold) is string corner) {
+        else if (a.HoldIsRight && Corners.At(a.Spot, in_race) is string corner) {
             a.EncounterInCorner = corner;
             when += $", in the corner at {corner}: likely ruined"; ruined = true;
         }
-        if (a.Release != null) a.LaterEncounters.Add((after, Corners.Near(a.Spot, after + a.Battles - a.PausesInHold)));
-        a.Battles++;
+        if (a.Release != null) a.LaterEncounters.Add((after, Corners.Near(a.Spot, in_race)));
         if (_holding_since != null) {
             a.EncounterInPrayer = true;
             when += ", during his prayer: skip ruined"; ruined = true;

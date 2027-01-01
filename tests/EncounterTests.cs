@@ -20,17 +20,17 @@ public class EncounterTests {
     }
 
     [Theory]
-    [InlineData(60, 0, 0.36)] [InlineData(120, 0, 0.62)] [InlineData(120, 15, 0.47)] [InlineData(120, 30, 0.34)] [InlineData(400, 0, 0.99)]
+    [InlineData(60, 0, 0.40)] [InlineData(120, 0, 0.65)] [InlineData(120, 15, 0.51)] [InlineData(120, 30, 0.38)] [InlineData(400, 0, 0.99)]
     public void Risk(double run, int wait, double expected) {
         Assert.Equal(expected, EncounterRisk.Ruins(run, wait, "X"), 0.01);
-        Assert.InRange(EncounterRisk.Ruins(run, wait, "X-1"), expected - 0.01, expected + 0.04);   // a few frames longer in danger
+        Assert.InRange(EncounterRisk.Ruins(run, wait, "X-1"), expected - 0.01, expected + 0.06);   // a few frames longer in danger
     }
 
     [Fact]
     public void Risk_falls_with_a_wait_and_never_leaves_0_to_1() {
         double[] waits = [.. Enumerable.Range(0, 200).Select(w => EncounterRisk.Ruins(120, w, "X"))];
         for (int i = 1; i < waits.Length; i++) Assert.True(waits[i] <= waits[i - 1]);
-        Assert.Equal(0, waits[^1], 6);
+        Assert.Equal(EncounterRisk.AtW2OrW3("X"), waits[^1], 6);   // W2 and W3 are always left
         for (double u = 0; u < 5000; u += 50) Assert.InRange(EncounterRisk.Ruins(u, 0, "X"), 0, 1);
     }
 
@@ -134,11 +134,30 @@ public class EncounterTests {
     }
 
     [Fact]
+    public void The_race_strip_shows_where_encounters_came() {
+        Sim s = new(); s.Det.Encounters.On = true;
+        s.WalkTo(0).Talk();
+        RaceStrip r = EncounterView.From(s.Det.EncounterState).Race;
+        Assert.Null(r.Now); Assert.Empty(r.Came); Assert.Equal(["prayer + W1", "W2", "W3"], r.Dangers.Select(d => d.label));
+
+        s.Cross(25).Hold(132).To(181).Encounter().To(297).Encounter().To(400);
+        Assert.Equal([181, 296], s.Det.EncounterState.Came!);   // the first put everyone a frame behind, so the second is a frame earlier in the race
+        r = EncounterView.From(s.Det.EncounterState).Race;
+        Assert.Equal([true, false], r.Came.Select(c => c.bad));
+        Assert.InRange(r.Came[0].at, r.Dangers[1].from, r.Dangers[1].to);
+        Assert.Equal(400 / RaceStrip.END, r.Now!.Value, 0.01f);
+
+        s.Stuck().Reset();
+        r = EncounterView.From(s.Det.EncounterState).Race;
+        Assert.Null(r.Now); Assert.Empty(r.Came);
+    }
+
+    [Fact]
     public void Widget_line_under_the_bar() {
-        Assert.Equal("Risk 36%, wait 15: 20%, wait 30: 10%", Under(View(10, 50)));           // the way to the trigger counts too
+        Assert.Equal("Risk 40%, wait 15: 26%, wait 30: 16%", Under(View(10, 50)));           // the way to the trigger counts too
         Assert.Equal("Risk: shown near the Crusader", Under(View(10, 400)));
-        Assert.Equal("Trigger at 120 u, Wait 0, Risk 62%", Under(View(130, at: 120)));
-        Assert.Equal("Trigger at 120 u, Wait 15, Risk 47%", Under(View(130, at: 120, wait: 15)));
+        Assert.Equal("Trigger at 120 u, Wait 0, Risk 65%", Under(View(130, at: 120)));
+        Assert.Equal("Trigger at 120 u, Wait 15, Risk 51%", Under(View(130, at: 120, wait: 15)));
         Assert.Equal("Since encounter: 131 u", View(130.6).Head);
         Assert.Equal([Col.GREEN, Col.YELLOW, Col.RED], new[] { -50, 0, 100 }.Select(u => View(u).Cells[0].col));
     }

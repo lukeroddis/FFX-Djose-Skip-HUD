@@ -31,7 +31,6 @@ internal sealed class Attempt(long trigger, long field, string spot) {
     public Vector2? LastNearPriest;
 
     // ---- encounters ----
-    public int     Battles;              // each one puts everyone back a frame, which the count does not show
     public long?   ResumedAt;            // when the field moved again after the last one
     public bool    EncounterInPrayer;
     public int?    EncounterAfterRelease;   // this many frames after his release, if that is when the chocobo turns at W1

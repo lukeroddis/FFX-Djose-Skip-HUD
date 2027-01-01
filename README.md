@@ -113,7 +113,9 @@ A bar that fills as you run, to help you judge when the next encounter may come.
 - **Yellow**: possible, about one in four has come by 300 units.
 - **Red**: likely. Half of them come by 360 units, and the chance keeps growing.
 
-**Risk** is the chance, if you trigger now and run straight on, that an encounter ruins the skip by coming during the Hold or while the chocobo turns at W1, even with the right Hold. If it is high, keep the Crusader in place with talks and get the encounter first. Next to it is the risk with a wait of 15 or 30 frames. 30 is about the longest you can wait and still get to the Priest in time. Encounters at the W2 and W3 corners are not counted, they add about 5%.
+**Risk** is the chance, if you trigger now and run straight on, that an encounter ruins the skip by coming during the Hold, or while they turn at W1, W2 or W3, even with the right Hold. If it is high, keep the Crusader in place with talks and get the encounter first. Next to it is the risk with a wait of 15 or 30 frames. 30 is about the longest you can wait and still get to the Priest in time. About 7% of it from X, or 10% from X-1, is for W2 and W3: no wait before W1 makes that smaller.
+
+**The strip at the bottom** is the race from the trigger to the Priest. An encounter in a red part ruins the skip: the wide one is his prayer and W1, the thin ones are W2 and W3. Each encounter you get leaves a mark, red if it hit one of them.
 
 After the trigger it shows how far you had run, and **Wait**: the frames you stood still. Each one lowers the risk, but leaves you less time to get to the Priest.
 

@@ -73,18 +73,26 @@ public class RuleTests {
     }
 
     [Theory]
-    [InlineData("X", 180, null)] [InlineData("X", 181, "W2")] [InlineData("X", 183, "W2")] [InlineData("X", 184, null)] [InlineData("X-1", 186, "W2")] [InlineData("X", 390, "W3")] [InlineData("X-1", 395, null)] [InlineData("X-2", 390, null)]
+    [InlineData("X", 180, null)] [InlineData("X", 181, "W2")] [InlineData("X", 182, "W2")] [InlineData("X", 183, null)] [InlineData("X", 388, "W3")] [InlineData("X", 396, null)]
+    [InlineData("X-1", 181, "W2")] [InlineData("X-1", 185, "W2")] [InlineData("X-1", 186, null)] [InlineData("X-1", 393, "W3")] [InlineData("X-1", 394, null)] [InlineData("X-2", 390, null)]
     public void Corners_a_battle_disturbs(string spot, long frame, string? where) => Assert.Equal(where, Corners.At(spot, frame));
 
     [Theory]
-    [InlineData("X", 1, false)] [InlineData("X", 2, true)] [InlineData("X", 9, true)] [InlineData("X", 10, false)]
+    [InlineData("X", 0, false)] [InlineData("X", 1, true)] [InlineData("X", 9, true)] [InlineData("X", 10, false)]
     [InlineData("X-1", 0, false)] [InlineData("X-1", 1, true)] [InlineData("X-1", 8, true)] [InlineData("X-1", 9, false)]
     public void The_chocobo_turns_at_W1_just_after_the_release(string spot, long after, bool turns) => Assert.Equal(turns, Corners.AtW1(spot, after));
 
     [Theory]
     [InlineData("X", 182, "W2")] [InlineData("X", 399, "W3")] [InlineData("X", 142, "W1")] [InlineData("X", 150, null)] [InlineData("X", 194, null)]
-    [InlineData("X", 407, null)] [InlineData("X-1", 146, "W1")] [InlineData("X-1", 404, "W3")] [InlineData("X-4", 182, null)]
+    [InlineData("X", 406, null)] [InlineData("X-1", 146, "W1")] [InlineData("X-1", 403, "W3")] [InlineData("X-4", 182, null)]
     public void Corners_an_encounter_is_near(string spot, long frame, string? near) => Assert.Equal(near, Corners.Near(spot, frame));
+
+    [Fact]
+    public void Dangers_from_the_trigger_to_the_Priest() {
+        Assert.Equal([(1, 141, "prayer + W1"), (181, 182, "W2"), (388, 395, "W3")], Corners.Dangers("X"));
+        Assert.Equal([(1, 144, "prayer + W1"), (181, 185, "W2"), (387, 393, "W3")], Corners.Dangers("X-1"));
+        Assert.Equal(Corners.Dangers("X"), Corners.Dangers("X-5"));   // on the way: as from X
+    }
 
     // ---- why an attempt failed: the most trusted reason wins ----
     [Fact]

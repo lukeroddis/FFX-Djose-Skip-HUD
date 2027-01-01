@@ -197,10 +197,10 @@ public class WidgetTests {
     public void The_encounter_widget_is_between_the_chart_and_the_turbo() {
         foreach (int height in new[] { 720, 1080, 1440 })
             for (float k = 0.6f; k < 1.8f; k += 0.05f) {
-                LeftSide l = LeftSide.From(height, 80, k, 196, 88, 128, 350);
+                LeftSide l = LeftSide.From(height, 80, k, 196, 120, 128, 350);
                 Assert.True(l.ChartTop >= 79.9f);
                 Assert.Equal(l.ChartTop + (196 + LeftSide.GAP) * l.K, l.EncountersTop, 0.1f);
-                Assert.Equal(l.EncountersTop + (88 + LeftSide.GAP) * l.K, l.TurboTop, 0.1f);
+                Assert.Equal(l.EncountersTop + (120 + LeftSide.GAP) * l.K, l.TurboTop, 0.1f);
                 Assert.True(l.TurboTop + 128 * l.K <= height - 16 - 350 * l.K + 0.1f);
             }
     }

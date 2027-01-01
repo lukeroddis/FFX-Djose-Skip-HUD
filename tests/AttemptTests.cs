@@ -237,12 +237,20 @@ public class AttemptTests {
     }
 
     [Theory]
-    [InlineData(390, false)] [InlineData(391, true)] [InlineData(397, true)] [InlineData(398, false)]
+    [InlineData(388, false)] [InlineData(389, true)] [InlineData(396, true)] [InlineData(397, false)]
     public void A_pause_in_the_Hold_moves_the_corners_a_frame(int at, bool corner) {
         Sim s = new Sim().WalkTo(0).Talk().Cross(25);
         s.Det.Paused();
         s.Hold(133).To(at).Encounter().Stuck();   // 133 frames after the trigger, one lost to the pause: Hold 132
         Assert.Contains("Hold 132: right", s.Text);
+        Assert.Equal(corner, s.Text.Contains("in the corner at W3"));
+    }
+
+    /// <summary>Logged on 28 December: an encounter at 217 put everyone a frame behind, so the one at 387 came just before the turn at W3.</summary>
+    [Theory]
+    [InlineData(387, false)] [InlineData(388, true)] [InlineData(394, true)] [InlineData(395, false)]
+    public void An_earlier_encounter_moves_the_corners_a_frame(int at, bool corner) {
+        Sim s = Sim.Setup(-1).Hold(136, gap: 6).To(217).Encounter().To(at).Encounter().Carried();
         Assert.Equal(corner, s.Text.Contains("in the corner at W3"));
     }
 
@@ -320,7 +328,7 @@ public class AttemptTests {
 
     [Theory]
     [InlineData(0, 132, 392, 9, true)] [InlineData(-1, 136, 389, 3, true)]
-    [InlineData(0, 132, 388, 9, false)] [InlineData(0, 132, 397, 9, false)] [InlineData(-1, 136, 395, 3, false)]
+    [InlineData(0, 132, 387, 9, false)] [InlineData(0, 132, 396, 9, false)] [InlineData(-1, 136, 394, 3, false)]
     public void Encounter_in_the_corner_at_W3(int stop, int hold, int at, int gap, bool corner) {
         Sim s = Sim.Setup(stop).Hold(hold, gap: gap).To(at).Encounter().Stuck();
         Assert.Equal(corner, s.Text.Contains("in the corner at W3: likely ruined"));
